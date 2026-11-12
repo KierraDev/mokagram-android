@@ -471,6 +471,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
         org.telegram.ui.mokagram.FpsOverlay.sync(frameLayout); // Mokagram: fps counter overlay
+        org.telegram.ui.mokagram.MokagramStartupOverlay.playIfEnabled(frameLayout); // Mokagram: startup logo overlay
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);

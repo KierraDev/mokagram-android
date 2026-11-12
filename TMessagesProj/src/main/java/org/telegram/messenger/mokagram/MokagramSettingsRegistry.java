@@ -363,8 +363,55 @@ public final class MokagramSettingsRegistry {
             .desc("MokaAppIconDesc")
             .alt("📱", 0xffff375f)
             .choiceVal(0, "MokaIconDefault", "MokaIconVintage", "MokaIconAqua", "MokaIconPremium", "MokaIconTurbo", "MokaIconNox")));
+        list.add(new Entry(new Builder("fx.startup.enabled", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxStartupEnabled")
+            .desc("MokaFxStartupEnabledDesc")
+            .alt("✨", 0xffff375f)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("fx.delete.enabled", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteEnabled")
+            .desc("MokaFxDeleteEnabledDesc")
+            .alt("💥", 0xffff375f)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("fx.delete.style", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteStyle")
+            .desc("MokaFxDeleteStyleDesc")
+            .alt("🎇", 0xffff375f)
+            .choiceVal(0, "MokaFxStyleShards", "MokaFxStyleDynamite", "MokaFxStylePortal", "MokaFxStyleDust")
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.duration", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteDuration")
+            .desc("MokaFxDeleteDurationDesc")
+            .alt("⏱", 0xffff375f)
+            .intVal(450, 300, 2500)
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.size", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteSize")
+            .desc("MokaFxDeleteSizeDesc")
+            .alt("🧱", 0xffff375f)
+            .intVal(16, 6, 40)
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.speed", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteSpeed")
+            .desc("MokaFxDeleteSpeedDesc")
+            .alt("💨", 0xffff375f)
+            .intVal(100, 30, 300)
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.max_particles", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteMaxParticles")
+            .desc("MokaFxDeleteMaxParticlesDesc")
+            .alt("✨", 0xffff375f)
+            .intVal(48, 30, 500)
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.only_own", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteOnlyOwn")
+            .desc("MokaFxDeleteOnlyOwnDesc")
+            .alt("👤", 0xffff375f)
+            .boolVal(false)
+            .dependsOn("fx.delete.enabled")));
+        list.add(new Entry(new Builder("fx.delete.color", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteColor")
+            .desc("MokaFxDeleteColorDesc")
+            .alt("🎨", 0xffff375f)
+            .colorVal("")
+            .dependsOn("fx.delete.enabled")));
 
         // --- CHATS: Preset-compatible keys for Stage 2-3 ---
+        list.add(new Entry(new Builder("chats.font", CAT_CHATS, "chats_font", "MokaSecFont", "MokaChatsFont")
+            .desc("MokaChatsFontDesc")
+            .alt("🔤", 0xff0a84ff)
+            .choiceVal(0, FancyFontTransform.CHOICE_RES)));
         list.add(new Entry(new Builder("chats.bypass_protection", CAT_CHATS, "chats_protect", "MokaSecBypassProtect", "MokaBypassProtection")
             .desc("MokaBypassProtectionDesc")
             .alt("🔓", 0xff0a84ff)

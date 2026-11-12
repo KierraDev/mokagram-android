@@ -231,6 +231,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         addChip(ctx, row, MokaUi.str(ctx, "MokaChipBubbles"), "look_chat");
         addChip(ctx, row, MokaUi.str(ctx, "MokaChipColors"), "look_colors");
         addChip(ctx, row, MokaUi.str(ctx, "MokaChipAvatars"), "look_avatars");
+        addChip(ctx, row, MokaUi.str(ctx, "MokaChipEffects"), "look_effects");
 
         scroll.addView(row);
         return scroll;

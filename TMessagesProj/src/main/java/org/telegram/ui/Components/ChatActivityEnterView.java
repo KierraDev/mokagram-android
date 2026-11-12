@@ -7394,6 +7394,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else if (org.telegram.messenger.mokagram.MokagramSettings.getBool("snippets.enabled")) {
                 message = org.telegram.messenger.mokagram.SnippetsStore.expand(message);
             }
+            message = org.telegram.ui.mokagram.MokagramFontApplier.apply(message); // Mokagram: outgoing message font style
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat)) {

@@ -26841,6 +26841,19 @@ public class ChatActivity extends BaseFragment implements
                     }
                     continue;
                 }
+                if (contentView != null && chatListView != null && org.telegram.messenger.mokagram.MokagramSettings.get("fx.delete.enabled", true)) { // Mokagram: delete burst effect
+                    int targetId = obj.getId();
+                    for (int ci = 0, cn = chatListView.getChildCount(); ci < cn; ci++) {
+                        View cv = chatListView.getChildAt(ci);
+                        if (cv instanceof ChatMessageCell) {
+                            MessageObject cellMsg = ((ChatMessageCell) cv).getMessageObject();
+                            if (cellMsg != null && cellMsg.getId() == targetId) {
+                                org.telegram.ui.mokagram.MokagramEffectsOverlay.playDelete(contentView, cv, obj.isOutOwner());
+                                break;
+                            }
+                        }
+                    }
+                }
                 if (editingMessageObject == obj) {
                     hideFieldPanel(true);
                 }
