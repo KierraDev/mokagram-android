@@ -135,15 +135,25 @@ public final class Badges {
     }
 
     private static boolean has(TLRPC.User user) {
-        return user.id == OWNER_ID || isTeam(user) || remote.contains(user.id);
+        return MokagramSettings.getBool("badges.enabled")
+                && (user.id == OWNER_ID || isTeam(user) || remote.contains(user.id));
     }
 
     // Значок рядом с именем: список чатов, шапка чата, профиль.
     public static void apply(TLRPC.User user) {
-        if (user == null || user.bot_verification_icon != 0) {
+        if (user == null) {
             return;
         }
         load();
+        if (!MokagramSettings.getBool("badges.enabled")) {
+            if (applied.remove(user.id)) {
+                user.bot_verification_icon = 0;
+            }
+            return;
+        }
+        if (user.bot_verification_icon != 0) {
+            return;
+        }
         if (has(user)) {
             user.bot_verification_icon = iconFor(user);
             applied.add(user.id);

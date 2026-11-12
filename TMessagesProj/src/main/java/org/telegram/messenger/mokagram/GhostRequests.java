@@ -1,5 +1,6 @@
 package org.telegram.messenger.mokagram;
 
+import org.telegram.messenger.DialogObject;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
@@ -45,6 +46,10 @@ public final class GhostRequests {
     }
 
     private static long dialogIdOf(TLObject request) {
+        if (request instanceof TLRPC.TL_messages_readEncryptedHistory) {
+            TLRPC.TL_inputEncryptedChat enc = ((TLRPC.TL_messages_readEncryptedHistory) request).peer;
+            return enc == null ? 0 : DialogObject.makeEncryptedDialogId(enc.chat_id);
+        }
         TLRPC.InputPeer peer = null;
         if (request instanceof TLRPC.TL_messages_readHistory) {
             peer = ((TLRPC.TL_messages_readHistory) request).peer;
@@ -54,6 +59,8 @@ public final class GhostRequests {
             peer = ((TLRPC.TL_messages_readMentions) request).peer;
         } else if (request instanceof TLRPC.TL_messages_readReactions) {
             peer = ((TLRPC.TL_messages_readReactions) request).peer;
+        } else if (request instanceof TLRPC.TL_messages_readMessageContents) {
+            return 0;
         } else if (request instanceof TLRPC.TL_channels_readHistory) {
             TLRPC.InputChannel channel = ((TLRPC.TL_channels_readHistory) request).channel;
             return channel == null ? 0 : -channel.channel_id;

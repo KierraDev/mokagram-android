@@ -204,6 +204,10 @@ public final class MokagramSettingsRegistry {
             .desc("MokaGhostScheduleDesc")
             .alt("🗓", 0xff34c759)
             .actionVal("MokaOff")));
+        list.add(new Entry(new Builder("ghost.exceptions_ui", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostExceptionsTitle")
+            .desc("MokaGhostExceptionsDesc")
+            .alt("💬", 0xff34c759)
+            .actionVal("")));
 
         // Hidden Ghost sub-keys (compatible with desktop .mokaset)
         list.add(new Entry(new Builder("ghost.schedule", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostSchedule")
@@ -221,6 +225,16 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("ghost.schedule_to", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostScheduleTo")
             .stringVal("07:00").hidden()));
         list.add(new Entry(new Builder("ghost.exceptions", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostExceptions")
+            .stringVal("").hidden()));
+
+        // --- PRIVACY: 1-click Private Mode ---
+        list.add(new Entry(new Builder("privacy.lock_all", CAT_PRIVACY, "privacy_lock", "MokaSecPrivacyLock", "MokaPrivacyLockTitle")
+            .desc("MokaPrivacyLockDesc")
+            .alt("🔒", 0xff34c759)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("privacy.lock_selection", CAT_PRIVACY, "privacy_lock", "MokaSecPrivacyLock", "MokaPrivacyLockTitle")
+            .stringVal("").hidden()));
+        list.add(new Entry(new Builder("privacy.lock_backup", CAT_PRIVACY, "privacy_lock", "MokaSecPrivacyLock", "MokaPrivacyLockTitle")
             .stringVal("").hidden()));
 
         // --- PRIVACY: RegDate (profile ID + registration date via @mokagent already active on Android) ---
@@ -415,3 +429,4 @@ public final class MokagramSettingsRegistry {
         return BY_KEY.get(key);
     }
 }
+

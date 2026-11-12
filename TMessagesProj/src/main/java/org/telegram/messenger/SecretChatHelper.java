@@ -165,7 +165,7 @@ public class SecretChatHelper extends BaseController {
     }
 
     public void sendMessagesReadMessage(TLRPC.EncryptedChat encryptedChat, ArrayList<Long> random_ids, TLRPC.Message resendMessage) {
-        if (MokagramSettings.hides(GhostPolicy.Event.READ)) {
+        if (encryptedChat != null && MokagramSettings.hidesRead(DialogObject.makeEncryptedDialogId(encryptedChat.id))) {
             return;
         }
 

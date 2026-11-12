@@ -8,6 +8,7 @@ import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
@@ -368,14 +369,35 @@ public final class MokagramSettings {
         return added;
     }
 
+    public static List<Long> getReadExceptions() {
+        Set<String> set = preferences().getStringSet(KEY_READ_EXCEPTIONS, Collections.emptySet());
+        List<Long> ids = new ArrayList<>(set.size());
+        for (String s : set) {
+            try {
+                ids.add(Long.parseLong(s));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Collections.sort(ids);
+        return ids;
+    }
+
+    public static void clearReadExceptions() {
+        preferences().edit().putStringSet(KEY_READ_EXCEPTIONS, Collections.emptySet()).apply();
+        notifyChanged("ghost.exceptions");
+    }
+
     public static boolean hidesRead(long dialogId) {
         return hides(GhostPolicy.Event.READ) && !isReadException(dialogId) && !readNowBypass.contains(dialogId);
     }
 
     public static void readNow(int account, long dialogId, int maxId) {
         readNowBypass.add(dialogId);
+        int maxDate = DialogObject.isEncryptedDialog(dialogId)
+                ? ConnectionsManager.getInstance(account).getCurrentTime()
+                : 0;
         MessagesController controller = MessagesController.getInstance(account);
-        controller.markDialogAsRead(dialogId, maxId, maxId, 0, false, 0, 0, true, 0);
+        controller.markDialogAsRead(dialogId, maxId, maxId, maxDate, false, 0, 0, true, 0);
         AndroidUtilities.runOnUIThread(() -> readNowBypass.remove(dialogId), 6000);
     }
 }

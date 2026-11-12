@@ -27,6 +27,7 @@ import org.telegram.messenger.mokagram.MokagramPresetCodec;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.messenger.mokagram.MokagramSettingsRegistry;
 import org.telegram.messenger.mokagram.PackIcons;
+import org.telegram.messenger.mokagram.PrivacyLockController;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -193,6 +194,13 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                 String overrideVal = null;
                 if ("ghost.schedule_label".equals(entry.key)) {
                     overrideVal = formatScheduleValue(ctx);
+                } else if ("ghost.exceptions_ui".equals(entry.key)) {
+                    int cnt = MokagramSettings.getReadExceptions().size();
+                    overrideVal = cnt > 0 ? String.valueOf(cnt) : MokaUi.str(ctx, "MokaNone");
+                } else if ("privacy.lock_all".equals(entry.key)) {
+                    overrideVal = PrivacyLockController.isLocked(currentAccount)
+                        ? MokaUi.str(ctx, "MokaActive")
+                        : MokaUi.str(ctx, "MokaOpen");
                 }
                 cell.bind(entry, searchQuery, overrideVal, () -> {
                     if (entry.requiresRestart) {
@@ -293,6 +301,10 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
     private void handleAction(String key) {
         if ("ghost.schedule_label".equals(key)) {
             showGhostScheduleDialog();
+        } else if ("ghost.exceptions_ui".equals(key)) {
+            MokaGhostExceptionsDialog.show(this, () -> listView.adapter.update(true));
+        } else if ("privacy.lock_all".equals(key)) {
+            MokaPrivacyLockDialog.show(this, () -> listView.adapter.update(true));
         } else if ("system.export_mokaset".equals(key)) {
             startExportMokaset();
         } else if ("system.import_mokaset".equals(key)) {
