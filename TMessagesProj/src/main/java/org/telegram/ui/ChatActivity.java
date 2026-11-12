@@ -1268,6 +1268,9 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_WELCOME_REVERT = 116;
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_COPY_WITH_AUTHOR = 9001; // Mokagram: copy with author
+    public final static int OPTION_MOKA_QUOTE = 9002; // Mokagram: quote image builder
+    public final static int OPTION_MOKA_INFO = 9003; // Mokagram: message info sheet
+    public final static int OPTION_MOKA_SAVEINATOR = 9004; // Mokagram: saveinator downloader
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -33893,6 +33896,34 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_MOKA_QUOTE: { // Mokagram: quote image builder
+                if (selectedObject != null) {
+                    ArrayList<MessageObject> list = new ArrayList<>();
+                    for (int a = 0; a < 2; a++) {
+                        for (int i = 0; i < selectedMessagesIds[a].size(); i++) {
+                            list.add(selectedMessagesIds[a].valueAt(i));
+                        }
+                    }
+                    if (list.isEmpty()) {
+                        list.add(selectedObject);
+                    }
+                    presentFragment(new org.telegram.ui.mokagram.MokagramQuoteActivity(dialog_id, list));
+                }
+                break;
+            }
+            case OPTION_MOKA_INFO: { // Mokagram: message info sheet
+                if (selectedObject != null) {
+                    org.telegram.ui.mokagram.MokagramMessageInfoSheet.show(this, selectedObject);
+                }
+                break;
+            }
+            case OPTION_MOKA_SAVEINATOR: { // Mokagram: saveinator downloader
+                String url = org.telegram.messenger.mokagram.SaveinatorClient.extractSupportedUrl(selectedObject);
+                if (url != null) {
+                    org.telegram.ui.mokagram.SaveinatorSheet.show(this, dialog_id, url);
+                }
+                break;
+            }
             case OPTION_SAVE_TO_GALLERY: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -46935,6 +46966,23 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+        // Mokagram: quote builder, message info, saveinator
+        if (selectedObject != null && selectedObject.messageOwner != null && !selectedObject.isSponsored()) {
+            if (!noforwardsOrPaidMedia && (!TextUtils.isEmpty(selectedObject.messageText) || !TextUtils.isEmpty(selectedObject.caption))) {
+                items.add(LocaleController.getString(R.string.MokaQuoteTitle));
+                options.add(OPTION_MOKA_QUOTE);
+                icons.add(R.drawable.msg_customize);
+            }
+            if (org.telegram.messenger.mokagram.SaveinatorClient.isEnabled()
+                    && org.telegram.messenger.mokagram.SaveinatorClient.extractSupportedUrl(selectedObject) != null) {
+                items.add(LocaleController.getString(R.string.MokaSaveinatorTitle));
+                options.add(OPTION_MOKA_SAVEINATOR);
+                icons.add(R.drawable.msg_download);
+            }
+            items.add(LocaleController.getString(R.string.MokaMsgInfoTitle));
+            options.add(OPTION_MOKA_INFO);
+            icons.add(R.drawable.msg_info);
         }
     }
 

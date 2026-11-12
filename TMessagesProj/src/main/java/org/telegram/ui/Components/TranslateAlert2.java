@@ -314,7 +314,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final String method = MessagesController.getInstance(currentAccount).translationsManualEnabled;
-        if ("alternative".equalsIgnoreCase(method)) {
+        if ("alternative".equalsIgnoreCase(method) || org.telegram.messenger.mokagram.MokagramSettings.getInt("translation.provider") == 1) { // Mokagram: external translator
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {

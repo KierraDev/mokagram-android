@@ -326,6 +326,10 @@ public final class MokagramSettingsRegistry {
             .alt("👤", 0xffff375f)
             .choiceVal(0, "MokaShapeCircle", "MokaShapeSquircle", "MokaShapeHexagon", "MokaShapeDiamond")
             .pendingAndroid()));
+        list.add(new Entry(new Builder("look.app_icon", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaAppIcon")
+            .desc("MokaAppIconDesc")
+            .alt("📱", 0xffff375f)
+            .choiceVal(0, "MokaIconDefault", "MokaIconVintage", "MokaIconAqua", "MokaIconPremium", "MokaIconTurbo", "MokaIconNox")));
 
         // --- CHATS: Preset-compatible keys for Stage 2-3 ---
         list.add(new Entry(new Builder("chats.bypass_protection", CAT_CHATS, "chats_protect", "MokaSecBypassProtect", "MokaBypassProtection")
@@ -361,6 +365,10 @@ public final class MokagramSettingsRegistry {
             .example("14:30 -> 14:30:45")
             .alt("⏳", 0xff0a84ff)
             .boolVal(false)));
+        list.add(new Entry(new Builder("translation.provider", CAT_CHATS, "chats_translate", "MokaSecTranslate", "MokaTranslationProvider")
+            .desc("MokaTranslationProviderDesc")
+            .alt("🌐", 0xff0a84ff)
+            .choiceVal(0, "MokaTranslateTelegram", "MokaTranslateGoogle")));
         list.add(new Entry(new Builder("chats.local_pins", CAT_LOOK, "look_chat_list", "MokaSecLookChatList", "MokaLocalPin")
             .stringVal("").hidden()));
 
@@ -445,11 +453,58 @@ public final class MokagramSettingsRegistry {
             .desc("MokaSnippetsManageDesc")
             .alt("📝", 0xff64d2ff)
             .actionVal("")));
+        list.add(new Entry(new Builder("quote.theme", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteTheme")
+            .desc("MokaQuoteThemeDesc")
+            .alt("🌗", 0xff64d2ff)
+            .choiceVal(0, "MokaQuoteDark", "MokaQuoteLight")));
+        list.add(new Entry(new Builder("quote.names", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteNames")
+            .desc("MokaQuoteNamesDesc")
+            .alt("🫥", 0xff64d2ff)
+            .choiceVal(0, "MokaMaskNone", "MokaMaskBlur", "MokaMaskPixel", "MokaMaskFill")));
+        list.add(new Entry(new Builder("quote.avatars", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteAvatars")
+            .desc("MokaQuoteAvatarsDesc")
+            .alt("👤", 0xff64d2ff)
+            .choiceVal(0, "MokaMaskNone", "MokaMaskBlur", "MokaMaskPixel", "MokaMaskFill")));
+        list.add(new Entry(new Builder("quote.gradient", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteGradient")
+            .desc("MokaQuoteGradientDesc")
+            .alt("🌈", 0xff64d2ff)
+            .choiceVal(0, "MokaQuoteBgSolid", "MokaQuoteGradSunset", "MokaQuoteGradOcean", "MokaQuoteGradNight", "MokaQuoteGradViolet", "MokaQuoteGradMint", "MokaQuoteGradGraphite", "MokaQuoteGradLight")));
+        list.add(new Entry(new Builder("quote.time", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteTime")
+            .desc("MokaQuoteTimeDesc")
+            .alt("🕒", 0xff64d2ff)
+            .boolVal(true)));
         list.add(new Entry(new Builder("quote.watermark", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteWatermark")
             .desc("MokaQuoteWatermarkDesc")
             .alt("💎", 0xff64d2ff)
-            .boolVal(true)
-            .pendingAndroid()));
+            .boolVal(true)));
+
+        list.add(new Entry(new Builder("saveinator.enabled", CAT_TOOLS, "tools_saveinator", "MokaSecSaveinator", "MokaSaveinatorEnabled")
+            .desc("MokaSaveinatorEnabledDesc")
+            .alt("📥", 0xff64d2ff)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("saveinator.media", CAT_TOOLS, "tools_saveinator", "MokaSecSaveinator", "MokaSaveFormat")
+            .desc("MokaSaveFormatDesc")
+            .alt("🎞", 0xff64d2ff)
+            .choiceVal(0, "MokaSaveMediaAuto", "MokaSaveMediaVideo", "MokaSaveMediaAudio", "MokaSaveMediaPhotos", "MokaSaveMediaArticle")
+            .dependsOn("saveinator.enabled")));
+        list.add(new Entry(new Builder("saveinator.quality", CAT_TOOLS, "tools_saveinator", "MokaSecSaveinator", "MokaSaveQuality")
+            .desc("MokaSaveQualityDesc")
+            .alt("📶", 0xff64d2ff)
+            .choiceVal(0, "MokaSaveQualBest", "MokaSaveQual1080", "MokaSaveQual720", "MokaSaveQual480", "MokaSaveQual360")
+            .dependsOn("saveinator.enabled")));
+
+        list.add(new Entry(new Builder("feed.open", CAT_TOOLS, "tools_actions", "MokaSecToolsActions", "MokaFeedTitle")
+            .desc("MokaFeedDesc")
+            .alt("📰", 0xff64d2ff)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("misc.ping_dc", CAT_TOOLS, "tools_actions", "MokaSecToolsActions", "MokaPingTitle")
+            .desc("MokaPingDesc")
+            .alt("📡", 0xff64d2ff)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("misc.stars_stats", CAT_TOOLS, "tools_actions", "MokaSecToolsActions", "MokaStarsTitle")
+            .desc("MokaStarsDesc")
+            .alt("⭐️", 0xff64d2ff)
+            .actionVal("MokaOpen")));
 
         // --- COMMANDS ---
         list.add(new Entry(new Builder("commands.enabled", CAT_COMMANDS, "commands_main", "MokaSecCommands", "MokaCommandsEnabled")
@@ -471,8 +526,15 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("lag.fps_counter", CAT_SYSTEM, "system_perf", "MokaSecPerf", "MokaShowFps")
             .desc("MokaShowFpsDesc")
             .alt("📈", 0xff8e8e93)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
+        list.add(new Entry(new Builder("misc.autoclean_days", CAT_SYSTEM, "system_perf", "MokaSecPerf", "MokaAutocleanDays")
+            .desc("MokaAutocleanDaysDesc")
+            .alt("🧹", 0xff8e8e93)
+            .intVal(0, 0, 365)));
+        list.add(new Entry(new Builder("update.check", CAT_SYSTEM, "system_perf", "MokaSecPerf", "MokaUpdateCheck")
+            .desc("MokaUpdateCheckDesc")
+            .alt("🔄", 0xff8e8e93)
+            .actionVal("")));
 
         list.add(new Entry(new Builder("system.export_mokaset", CAT_SYSTEM, "system_data", "MokaSecData", "MokaDataExport")
             .desc("MokaDataExportDesc")

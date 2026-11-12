@@ -315,6 +315,14 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             presentFragment(new SnippetsManagerActivity());
         } else if ("commands.aliases_ui".equals(key)) {
             presentFragment(new CommandAliasesActivity());
+        } else if ("feed.open".equals(key)) {
+            presentFragment(new MokagramFeedActivity());
+        } else if ("misc.ping_dc".equals(key)) {
+            DcPingDialog.show(this);
+        } else if ("misc.stars_stats".equals(key)) {
+            StarsStatsSheet.show(this);
+        } else if ("update.check".equals(key)) {
+            org.telegram.messenger.mokagram.MokagramUpdater.check(this);
         } else if ("system.export_mokaset".equals(key)) {
             startExportMokaset();
         } else if ("system.import_mokaset".equals(key)) {
@@ -337,6 +345,13 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         builder.setTitle(MokaUi.str(ctx, entry.titleRes));
         builder.setItems(labels, (d, which) -> {
             MokagramSettings.setInt(entry.key, which);
+            if ("look.app_icon".equals(entry.key)) {
+                org.telegram.ui.LauncherIconController.LauncherIcon[] icons =
+                    org.telegram.ui.LauncherIconController.LauncherIcon.values();
+                if (which >= 0 && which < icons.length) {
+                    org.telegram.ui.LauncherIconController.setIcon(icons[which]);
+                }
+            }
             if (entry.requiresRestart) {
                 MokaUi.scheduleRestartPrompt(this);
             }

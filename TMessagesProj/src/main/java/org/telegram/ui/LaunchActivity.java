@@ -380,9 +380,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     };
 
     private FlagSecureReason flagSecureReason;
-    private final org.telegram.messenger.mokagram.MokagramSettings.Listener mokaSettingsListener = key -> { // Mokagram: streamer.capture
+    private final org.telegram.messenger.mokagram.MokagramSettings.Listener mokaSettingsListener = key -> { // Mokagram: streamer.capture & fps overlay
         if (flagSecureReason != null && ("streamer.enabled".equals(key) || "streamer.capture".equals(key))) {
             flagSecureReason.invalidate();
+        }
+        if ("lag.fps_counter".equals(key) && frameLayout != null) {
+            AndroidUtilities.runOnUIThread(() -> org.telegram.ui.mokagram.FpsOverlay.sync(frameLayout));
         }
     };
     private final LiteMode.BatteryReceiver batteryReceiver = new LiteMode.BatteryReceiver();
@@ -467,6 +470,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        org.telegram.ui.mokagram.FpsOverlay.sync(frameLayout); // Mokagram: fps counter overlay
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);

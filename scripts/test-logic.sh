@@ -13,13 +13,15 @@ javac -d "$classes" \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/MokagramPresetCodec.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/InlineEvaluator.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/QuickCommandsParser.java \
+  TMessagesProj/src/main/java/org/telegram/messenger/mokagram/MediaFingerprint.java \
   tests/GhostPolicyTest.java \
   tests/StreamerPolicyTest.java \
   tests/MetadataStripperTest.java \
   tests/RegDateEstimatorTest.java \
   tests/MokagramPresetTest.java \
   tests/InlineEvaluatorTest.java \
-  tests/QuickCommandsTest.java
+  tests/QuickCommandsTest.java \
+  tests/MediaFingerprintTest.java
 java -cp "$classes" GhostPolicyTest
 java -cp "$classes" StreamerPolicyTest
 java -cp "$classes" MetadataStripperTest
@@ -27,3 +29,4 @@ java -cp "$classes" RegDateEstimatorTest
 java -cp "$classes" MokagramPresetTest
 java -cp "$classes" InlineEvaluatorTest
 java -cp "$classes" QuickCommandsTest
+java -cp "$classes" MediaFingerprintTest

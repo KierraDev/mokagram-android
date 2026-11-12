@@ -13801,6 +13801,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        io.add(R.drawable.msg_channel, org.telegram.ui.mokagram.MokaUi.str(getContext(), "MokaFeedTitle"), () -> { // Mokagram: channel feed
+            presentFragment(new org.telegram.ui.mokagram.MokagramFeedActivity());
+        });
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
