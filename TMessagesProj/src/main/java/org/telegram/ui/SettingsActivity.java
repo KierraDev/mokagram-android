@@ -557,14 +557,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         avatarDrawable.setInfo(user);
         avatarView.setForUserOrChat(user, avatarDrawable);
-        titleView.setText(UserObject.getUserName(user));
+        titleView.setText(org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NAME, UserObject.getUserName(user))); // Mokagram: streamer.name
         final StringBuilder sb = new StringBuilder();
         if (user != null) {
-            sb.append(PhoneFormat.getInstance().format("+" + user.phone));
+            sb.append(org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, PhoneFormat.getInstance().format("+" + user.phone))); // Mokagram: streamer.phone
         }
         final String username = UserObject.getPublicUsername(user);
         if (username != null) {
-            sb.append(" • @").append(username);
+            sb.append(" • ").append(org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, "@" + username)); // Mokagram: streamer.username
         }
         subtitleView.setText(sb);
 
@@ -640,6 +640,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
+        setInfo(); // Mokagram: refresh streamer mask
         if (listView.adapter != null) {
             listView.adapter.notifyDataSetChanged();
         }
@@ -689,7 +690,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         } else if (suggestions.contains("VALIDATE_PHONE_NUMBER") && getUserConfig().getCurrentUser() != null) {
             items.add(SuggestionCell.Factory.of(
-                formatString(R.string.CheckPhoneNumber, PhoneFormat.getInstance().format("+" + getUserConfig().getCurrentUser().phone)),
+                formatString(R.string.CheckPhoneNumber, org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, PhoneFormat.getInstance().format("+" + getUserConfig().getCurrentUser().phone))), // Mokagram: streamer.phone
                 replaceSingleTag(getString(R.string.CheckPhoneNumberInfo), () -> {
                     Browser.openUrl(getContext(), getString(R.string.CheckPhoneNumberLearnMoreUrl));
                 }),
@@ -1107,7 +1108,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             avatarDrawable.setInfo(account, user);
             avatarView.getImageReceiver().setCurrentAccount(account);
             avatarView.setForUserOrChat(user, avatarDrawable);
-            textView.setText(UserObject.getUserName(user));
+            textView.setText(org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NAME, UserObject.getUserName(user))); // Mokagram: streamer.name
 
             botDrawable.setCurrentAccount(account);
             emojiStatusDrawable.setCurrentAccount(account);

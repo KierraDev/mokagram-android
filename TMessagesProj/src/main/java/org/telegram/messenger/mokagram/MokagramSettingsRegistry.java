@@ -243,27 +243,55 @@ public final class MokagramSettingsRegistry {
             .alt("🗓", 0xff34c759)
             .boolVal(true)));
 
-        // --- PRIVACY: Desktop preset-compatible keys for Stage 2 ---
+        // --- PRIVACY: Streamer Mode ---
         list.add(new Entry(new Builder("streamer.enabled", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerEnabled")
             .desc("MokaStreamerEnabledDesc")
             .note("MokaStreamerSectionNote")
             .alt("🫣", 0xff34c759)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
         list.add(new Entry(new Builder("streamer.phone", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerPhone")
             .desc("MokaStreamerPhoneDesc")
-            .example("+7 912 345 -> +• •••")
+            .example("+7 912 345 -> +\u2022 \u2022\u2022\u2022")
             .alt("🔒", 0xff34c759)
             .boolVal(true)
-            .dependsOn("streamer.enabled")
-            .pendingAndroid()));
+            .dependsOn("streamer.enabled")));
         list.add(new Entry(new Builder("streamer.username", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerUsername")
             .desc("MokaStreamerUsernameDesc")
-            .example("@user -> @••••")
+            .example("@user -> @\u2022\u2022\u2022\u2022\u2022")
             .alt("👤", 0xff34c759)
             .boolVal(true)
-            .dependsOn("streamer.enabled")
-            .pendingAndroid()));
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.link", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerLink")
+            .desc("MokaStreamerLinkDesc")
+            .example("t.me/ecronx -> t.me/\u2022\u2022\u2022\u2022\u2022\u2022")
+            .alt("🔗", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.id", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerId")
+            .desc("MokaStreamerIdDesc")
+            .alt("🪪", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.name", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerName")
+            .desc("MokaStreamerNameDesc")
+            .alt("👤", 0xff34c759)
+            .boolVal(false)
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.notify", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerNotify")
+            .desc("MokaStreamerNotifyDesc")
+            .alt("🔔", 0xff34c759)
+            .boolVal(false)
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.capture", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerCapture")
+            .desc("MokaStreamerCaptureDesc")
+            .alt("🫣", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("streamer.enabled")));
+        list.add(new Entry(new Builder("streamer.copy", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerCopy")
+            .desc("MokaStreamerCopyDesc")
+            .alt("📋", 0xff34c759)
+            .choiceVal(0, "MokaStreamerCopyReal", "MokaStreamerCopyNone", "MokaStreamerCopyDots")
+            .dependsOn("streamer.enabled")));
         list.add(new Entry(new Builder("privacy.strip_metadata", CAT_PRIVACY, "metadata", "MokaSecMetadata", "MokaStripMetadata")
             .desc("MokaStripMetadataDesc")
             .alt("🖼", 0xff34c759)

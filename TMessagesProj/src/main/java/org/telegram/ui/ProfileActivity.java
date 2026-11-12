@@ -2839,7 +2839,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new PeerColorActivity(0).startOnProfile().setOnApplied(ProfileActivity.this));
                 } else if (id == copy_link_profile) {
                     TLRPC.User user = getMessagesController().getUser(userId);
-                    AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user));
+                    String link = getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user);
+                    if (myProfile) { // Mokagram: streamer.link copy policy
+                        org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.LINK, link);
+                    } else {
+                        AndroidUtilities.addToClipboard(link);
+                    }
                 } else if (id == set_username) {
                     presentFragment(new ChangeUsernameActivity());
                 } else if (id == logout) {
@@ -4508,6 +4513,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 openAddMember();
             } else if (position == usernameRow) {
                 processOnClickOrPress(position, view, x, y);
+            } else if (position == idRow && userId != 0) { // Mokagram: copy ID with streamer policy
+                final String idStr = String.valueOf(userId);
+                final boolean copied = myProfile
+                        ? org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.ID, idStr)
+                        : AndroidUtilities.addToClipboard(idStr);
+                if (copied && AndroidUtilities.shouldShowClipboardToast()) {
+                    BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied), resourcesProvider).show();
+                }
             } else if (position == linkedCommunityRow) {
                 if (currentChat != null) {
                     showDialog(new CommunitySheet(this, currentChat.linked_community_id));
@@ -7430,11 +7443,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 try {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
                     String text = "@" + username;
-                    BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied), resourcesProvider).show();
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", text);
-                    clipboard.setPrimaryClip(clip);
+                    if (myProfile) { // Mokagram: streamer.username copy policy
+                        if (org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, text)) {
+                            BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied), resourcesProvider).show();
+                        }
+                    } else {
+                        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                        BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied), resourcesProvider).show();
+                        android.content.ClipData clip = android.content.ClipData.newPlainText("label", text);
+                        clipboard.setPrimaryClip(clip);
+                    }
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -7496,11 +7515,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             o.add(R.drawable.msg_copy, getString(R.string.Copy), () -> {
                 try {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", "+" + user.phone);
-                    clipboard.setPrimaryClip(clip);
-                    if (AndroidUtilities.shouldShowClipboardToast()) {
-                        BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
+                    if (myProfile) { // Mokagram: streamer.phone copy policy
+                        if (org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, "+" + user.phone)) {
+                            if (AndroidUtilities.shouldShowClipboardToast()) {
+                                BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
+                            }
+                        }
+                    } else {
+                        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                        android.content.ClipData clip = android.content.ClipData.newPlainText("label", "+" + user.phone);
+                        clipboard.setPrimaryClip(clip);
+                        if (AndroidUtilities.shouldShowClipboardToast()) {
+                            BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
+                        }
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -11417,6 +11444,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             CharSequence newString = UserObject.getUserName(user);
+            if (user.self && org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NAME)) { // Mokagram: streamer.name
+                newString = org.telegram.messenger.mokagram.StreamerMode.mask(org.telegram.messenger.mokagram.StreamerPolicy.Field.NAME, String.valueOf(newString));
+            }
             String newString2;
             boolean hiddenStatusButton = false;
             if (user.id == getUserConfig().getClientUserId()) {
@@ -13521,7 +13551,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     boolean containsGift = false;
                     boolean containsDate = false;
                     if (position == idRow) {
-                        detailCell.setTextAndValue(String.valueOf(userId), "ID", false);
+                        String idStr = org.telegram.messenger.mokagram.StreamerMode.maskSelfIfActive(currentAccount, userId, org.telegram.messenger.mokagram.StreamerPolicy.Field.ID, String.valueOf(userId)); // Mokagram: streamer.id
+                        detailCell.setTextAndValue(idStr, "ID", false);
                         containsDate = true;
                     } else if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);
@@ -13565,6 +13596,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
+                        if (phoneNumber != null) { // Mokagram: streamer.phone
+                            text = org.telegram.messenger.mokagram.StreamerMode.maskSelfIfActive(currentAccount, userId, org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, text);
+                        }
                         detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
@@ -13614,8 +13648,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             value = LocaleController.getString(R.string.Username);
                             if (username != null) {
-                                text = "@" + username;
-                                if (usernameObj != null && !usernameObj.editable) {
+                                text = org.telegram.messenger.mokagram.StreamerMode.maskSelfIfActive(currentAccount, userId, org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, "@" + username); // Mokagram: streamer.username
+                                if (usernameObj != null && !usernameObj.editable && !org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME)) {
                                     text = new SpannableString(text);
                                     ((SpannableString) text).setSpan(makeUsernameLinkSpan(usernameObj), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 }
@@ -13652,7 +13686,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
                         String value;
                         if (user != null && user.phone != null && user.phone.length() != 0) {
-                            value = PhoneFormat.getInstance().format("+" + user.phone);
+                            value = org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, PhoneFormat.getInstance().format("+" + user.phone)); // Mokagram: streamer.phone
                         } else {
                             value = LocaleController.getString(R.string.NumberUnknown);
                         }
@@ -13677,13 +13711,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             if (username == null || TextUtils.isEmpty(username)) {
                                 text = LocaleController.getString(R.string.UsernameEmpty);
                             } else {
-                                text = "@" + username;
+                                text = org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, "@" + username); // Mokagram: streamer.username
                             }
                             value = alsoUsernamesString(username, user.usernames, value);
                         } else {
                             username = UserObject.getPublicUsername(user);
                             if (user != null && !TextUtils.isEmpty(username)) {
-                                text = "@" + username;
+                                text = org.telegram.messenger.mokagram.StreamerMode.maskIfActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, "@" + username); // Mokagram: streamer.username
                             } else {
                                 text = LocaleController.getString(R.string.UsernameEmpty);
                             }
@@ -14326,8 +14360,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         setLoadingSpan(null);
                         String urlFinal = getMessagesController().linkPrefix + "/" + usernameRaw;
                         if (currentChat == null || !currentChat.noforwards) {
-                            AndroidUtilities.addToClipboard(urlFinal);
-                            undoView.showWithAction(0, UndoView.ACTION_USERNAME_COPIED, null);
+                            final boolean copied = myProfile // Mokagram: streamer.link copy policy
+                                    ? org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.LINK, urlFinal)
+                                    : AndroidUtilities.addToClipboard(urlFinal);
+                            if (copied) {
+                                undoView.showWithAction(0, UndoView.ACTION_USERNAME_COPIED, null);
+                            }
                         }
                     }
                 }
@@ -16432,7 +16470,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (textToCopy != null) {
             final String text = textToCopy;
             itemOptions.add(R.drawable.msg_copy, copyButton, () -> {
-                AndroidUtilities.addToClipboard(text);
+                if (position == usernameRow) { // Mokagram: streamer copy policy
+                    org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.USERNAME, text);
+                } else if (position == phoneRow) {
+                    org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, text);
+                } else {
+                    AndroidUtilities.addToClipboard(text);
+                }
             });
         }
 

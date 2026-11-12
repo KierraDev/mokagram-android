@@ -380,6 +380,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     };
 
     private FlagSecureReason flagSecureReason;
+    private final org.telegram.messenger.mokagram.MokagramSettings.Listener mokaSettingsListener = key -> { // Mokagram: streamer.capture
+        if (flagSecureReason != null && ("streamer.enabled".equals(key) || "streamer.capture".equals(key))) {
+            flagSecureReason.invalidate();
+        }
+    };
     private final LiteMode.BatteryReceiver batteryReceiver = new LiteMode.BatteryReceiver();
     private WindowAnimatedInsetsProvider rootAnimatedInsetsListener;
 
@@ -442,8 +447,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
         getWindow().setFormat(PixelFormat.OPAQUE);
 
-        flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
+        flagSecureReason = new FlagSecureReason(getWindow(), () -> (SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture) || org.telegram.messenger.mokagram.StreamerMode.isCaptureHidden()); // Mokagram: streamer.capture
         flagSecureReason.attach();
+        org.telegram.messenger.mokagram.MokagramSettings.addListener(mokaSettingsListener);
 
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 24) {
@@ -7021,6 +7027,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (flagSecureReason != null) {
             flagSecureReason.detach();
         }
+        org.telegram.messenger.mokagram.MokagramSettings.removeListener(mokaSettingsListener);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && frameMetricsOverlayView != null) {
             frameMetricsOverlayView.detach();

@@ -11835,4 +11835,20 @@
     <string name="MokaLockBirthday">Birthday only for contacts</string>
     <string name="MokaLockForwards">Hide link to my profile when forwarded</string>
     <string name="MokaLockVoices">Voice &amp; video messages only from contacts</string>
+    <string name="MokaStreamerLink">Profile links</string>
+    <string name="MokaStreamerLinkDesc">Hides t.me/your_username links in profile and share sheets.</string>
+    <string name="MokaStreamerId">Numeric ID</string>
+    <string name="MokaStreamerIdDesc">Hides your own numeric account ID in your profile.</string>
+    <string name="MokaStreamerName">Display name</string>
+    <string name="MokaStreamerNameDesc">Masks only your own display name in Settings and Profile; other people stay untouched.</string>
+    <string name="MokaStreamerNotify">Notification text</string>
+    <string name="MokaStreamerNotifyDesc">Hides sender names and message text in incoming notifications.</string>
+    <string name="MokaStreamerCapture">Hide window from screen capture</string>
+    <string name="MokaStreamerCaptureDesc">Blocks screenshots and screen recording (FLAG_SECURE) while Streamer Mode is active.</string>
+    <string name="MokaStreamerCopy">When copying hidden fields</string>
+    <string name="MokaStreamerCopyDesc">Controls what gets placed in the clipboard when you copy a masked field.</string>
+    <string name="MokaStreamerCopyReal">Real value</string>
+    <string name="MokaStreamerCopyNone">Nothing</string>
+    <string name="MokaStreamerCopyDots">Dots mask</string>
+    <string name="MokaStreamerCopyBlocked">Streamer Mode: copying is disabled</string>
 </resources>

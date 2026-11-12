@@ -2541,7 +2541,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private String getStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
-        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter || org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NOTIFY)) { // Mokagram: streamer.notify
             return LocaleController.getString(R.string.YouHaveNewMessage);
         }
         if (messageObject.isStoryPush || messageObject.isStoryMentionPush) {
@@ -4301,7 +4301,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 chatName = UserObject.getUserName(user);
             }
-            boolean passcode = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter;
+            boolean passcode = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter || org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NOTIFY); // Mokagram: streamer.notify
             final boolean allowSummary = !"samsung".equalsIgnoreCase(Build.MANUFACTURER);
             if (DialogObject.isEncryptedDialog(dialog_id) || allowSummary && pushDialogs.size() > 1 || passcode) {
                 if (passcode) {
@@ -4324,10 +4324,13 @@ public class NotificationsController extends BaseController implements Notificat
             String detailText;
             if (allowSummary) {
                 if (UserConfig.getActivatedAccountsCount() > 1) {
+                    String selfFirstName = org.telegram.messenger.mokagram.StreamerMode.maskIfActive( // Mokagram: streamer.name
+                            org.telegram.messenger.mokagram.StreamerPolicy.Field.NAME,
+                            UserObject.getFirstName(getUserConfig().getCurrentUser()));
                     if (pushDialogs.size() == 1) {
-                        detailText = UserObject.getFirstName(getUserConfig().getCurrentUser());
+                        detailText = selfFirstName;
                     } else {
-                        detailText = UserObject.getFirstName(getUserConfig().getCurrentUser()) + "・";
+                        detailText = selfFirstName + "・";
                     }
                 } else {
                     detailText = "";
@@ -5151,7 +5154,7 @@ public class NotificationsController extends BaseController implements Notificat
                 photoPath = null;
             }
 
-            if (waitingForPasscode) {
+            if (waitingForPasscode || org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NOTIFY)) { // Mokagram: streamer.notify
                 if (DialogObject.isChatDialog(dialogId)) {
                     name = LocaleController.getString(R.string.NotificationHiddenChatName);
                 } else {
@@ -5371,7 +5374,7 @@ public class NotificationsController extends BaseController implements Notificat
                     Person person = personCache.get(uid + ((long) topicId << 16));
                     CharSequence personName = "";
                     if (senderName[0] == null) {
-                        if (waitingForPasscode) {
+                        if (waitingForPasscode || org.telegram.messenger.mokagram.StreamerMode.isActive(org.telegram.messenger.mokagram.StreamerPolicy.Field.NOTIFY)) { // Mokagram: streamer.notify
                             if (DialogObject.isChatDialog(dialogId)) {
                                 if (isChannel) {
                                     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {

@@ -467,4 +467,20 @@
     <string name="MokaLockBirthday">День рождения только контактам</string>
     <string name="MokaLockForwards">Скрывать ссылку на меня при пересылке</string>
     <string name="MokaLockVoices">Голосовые и кружки только от контактов</string>
+    <string name="MokaStreamerLink">Ссылки на ваш профиль</string>
+    <string name="MokaStreamerLinkDesc">Скрывает адреса вида t.me/ваш_ник.</string>
+    <string name="MokaStreamerId">Числовой ID</string>
+    <string name="MokaStreamerIdDesc">Скрывает служебный номер вашего аккаунта в профиле.</string>
+    <string name="MokaStreamerName">Имя и фамилия</string>
+    <string name="MokaStreamerNameDesc">Только ваши: в профиле и настройках. Чужие имена в чатах не трогаем.</string>
+    <string name="MokaStreamerNotify">Текст уведомлений</string>
+    <string name="MokaStreamerNotifyDesc">Во всплывающих уведомлениях не видно, кто написал и что именно.</string>
+    <string name="MokaStreamerCapture">Скрыть окно от записи экрана</string>
+    <string name="MokaStreamerCaptureDesc">Запрещает скриншоты и захват экрана (FLAG_SECURE), пока включён режим стримера.</string>
+    <string name="MokaStreamerCopy">Что копировать со скрытым</string>
+    <string name="MokaStreamerCopyDesc">Что попадёт в буфер обмена, если скопировать спрятанное значение.</string>
+    <string name="MokaStreamerCopyReal">Настоящее значение</string>
+    <string name="MokaStreamerCopyNone">Ничего</string>
+    <string name="MokaStreamerCopyDots">Точки</string>
+    <string name="MokaStreamerCopyBlocked">Режим стримера: копирование отключено</string>
 </resources>
