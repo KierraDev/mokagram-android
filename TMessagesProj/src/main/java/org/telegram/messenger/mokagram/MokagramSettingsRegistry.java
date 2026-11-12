@@ -163,8 +163,8 @@ public final class MokagramSettingsRegistry {
         cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, true));
         cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, false));
         cats.add(new CategoryMeta(CAT_SYSTEM, "MokaCatSystem", "⚙️", 0xff8e8e93, true));
-        cats.add(new CategoryMeta(CAT_TOOLS, "MokaCatTools", "🔧", 0xff64d2ff, false));
-        cats.add(new CategoryMeta(CAT_COMMANDS, "MokaCatCommands", "⌨️", 0xff5e5ce6, false));
+        cats.add(new CategoryMeta(CAT_TOOLS, "MokaCatTools", "🔧", 0xff64d2ff, true));
+        cats.add(new CategoryMeta(CAT_COMMANDS, "MokaCatCommands", "⌨️", 0xff5e5ce6, true));
         CATEGORIES = Collections.unmodifiableList(cats);
 
         List<Entry> list = new ArrayList<>();
@@ -411,13 +411,57 @@ public final class MokagramSettingsRegistry {
             .desc("MokaToolsInlineDesc")
             .example("2+2 -> 4")
             .alt("🔧", 0xff64d2ff)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("inline.math", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaInlineMath")
+            .desc("MokaInlineMathDesc")
+            .alt("➗", 0xff64d2ff)
             .boolVal(true)
-            .pendingAndroid()));
+            .dependsOn("inline.enabled")));
+        list.add(new Entry(new Builder("inline.degrees", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaInlineDegrees")
+            .desc("MokaInlineDegreesDesc")
+            .alt("📐", 0xff64d2ff)
+            .boolVal(false)
+            .dependsOn("inline.enabled")));
+        list.add(new Entry(new Builder("inline.units", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaInlineUnits")
+            .desc("MokaInlineUnitsDesc")
+            .alt("📏", 0xff64d2ff)
+            .boolVal(true)
+            .dependsOn("inline.enabled")));
+        list.add(new Entry(new Builder("inline.currency", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaInlineCurrency")
+            .desc("MokaInlineCurrencyDesc")
+            .alt("💱", 0xff64d2ff)
+            .boolVal(true)
+            .dependsOn("inline.enabled")));
+        list.add(new Entry(new Builder("inline.timezones", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaInlineTimezones")
+            .desc("MokaInlineTimezonesDesc")
+            .alt("🕒", 0xff64d2ff)
+            .boolVal(true)
+            .dependsOn("inline.enabled")));
+        list.add(new Entry(new Builder("snippets.enabled", CAT_TOOLS, "tools_snippets", "MokaSecSnippets", "MokaSnippetsEnabled")
+            .desc("MokaSnippetsEnabledDesc")
+            .alt("⚡", 0xff64d2ff)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("snippets.manage", CAT_TOOLS, "tools_snippets", "MokaSecSnippets", "MokaSnippetsTitle")
+            .desc("MokaSnippetsManageDesc")
+            .alt("📝", 0xff64d2ff)
+            .actionVal("")));
         list.add(new Entry(new Builder("quote.watermark", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteWatermark")
             .desc("MokaQuoteWatermarkDesc")
             .alt("💎", 0xff64d2ff)
             .boolVal(true)
             .pendingAndroid()));
+
+        // --- COMMANDS ---
+        list.add(new Entry(new Builder("commands.enabled", CAT_COMMANDS, "commands_main", "MokaSecCommands", "MokaCommandsEnabled")
+            .desc("MokaCommandsEnabledDesc")
+            .alt("⌨️", 0xff5e5ce6)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("commands.aliases_ui", CAT_COMMANDS, "commands_main", "MokaSecCommands", "MokaAliasesTitle")
+            .desc("MokaAliasesDesc")
+            .alt("🔀", 0xff5e5ce6)
+            .actionVal("")));
+        list.add(new Entry(new Builder("commands.aliases", CAT_COMMANDS, "commands_main", "MokaSecCommands", "MokaAliasesTitle")
+            .stringVal("").hidden()));
 
         // --- SYSTEM: Badges / Lag / Preset Data (.mokaset export/import/reset active now!) ---
         list.add(new Entry(new Builder("badges.enabled", CAT_SYSTEM, "system_badges", "MokaSecBadges", "MokaBadgesShow")

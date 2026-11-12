@@ -201,6 +201,12 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                     overrideVal = PrivacyLockController.isLocked(currentAccount)
                         ? MokaUi.str(ctx, "MokaActive")
                         : MokaUi.str(ctx, "MokaOpen");
+                } else if ("snippets.manage".equals(entry.key)) {
+                    int cnt = org.telegram.messenger.mokagram.SnippetsStore.names().size();
+                    overrideVal = cnt > 0 ? String.valueOf(cnt) : MokaUi.str(ctx, "MokaNone");
+                } else if ("commands.aliases_ui".equals(entry.key)) {
+                    int cnt = org.telegram.messenger.mokagram.QuickCommandsParser.parseAliases(MokagramSettings.getString("commands.aliases")).size();
+                    overrideVal = cnt > 0 ? String.valueOf(cnt) : MokaUi.str(ctx, "MokaNone");
                 }
                 cell.bind(entry, searchQuery, overrideVal, () -> {
                     if (entry.requiresRestart) {
@@ -305,6 +311,10 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             MokaGhostExceptionsDialog.show(this, () -> listView.adapter.update(true));
         } else if ("privacy.lock_all".equals(key)) {
             MokaPrivacyLockDialog.show(this, () -> listView.adapter.update(true));
+        } else if ("snippets.manage".equals(key)) {
+            presentFragment(new SnippetsManagerActivity());
+        } else if ("commands.aliases_ui".equals(key)) {
+            presentFragment(new CommandAliasesActivity());
         } else if ("system.export_mokaset".equals(key)) {
             startExportMokaset();
         } else if ("system.import_mokaset".equals(key)) {

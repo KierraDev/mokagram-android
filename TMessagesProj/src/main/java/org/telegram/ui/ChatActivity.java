@@ -446,6 +446,9 @@ public class ChatActivity extends BaseFragment implements
     protected ChatActivityEnterView chatActivityEnterView;
     private ChatActivityEnterTopView chatActivityEnterTopView;
     private ChatReplyContainer replyLayout;
+    private TextView mokagramInlinePill; // Mokagram: inline evaluator hint pill
+    private String mokagramInlineAccepted = "";
+    private String mokagramInlineQuery = "";
     private int chatActivityEnterViewAnimateFromTop;
     private boolean chatActivityEnterViewAnimateBeforeSending;
     private ActionBarMenuItem.Item timeItem2;
@@ -2311,6 +2314,7 @@ public class ChatActivity extends BaseFragment implements
                     showScheduledHint();
                 }
             }
+            updateMokagramInlineHint(text); // Mokagram: inline evaluator preview
         }
 
         @Override
@@ -8160,6 +8164,33 @@ public class ChatActivity extends BaseFragment implements
         contentView.addView(roundVideoRecordBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         contentView.addView(chatInputViewsContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
+        mokagramInlinePill = new TextView(context); // Mokagram: inline result pill above compose bar
+        mokagramInlinePill.setVisibility(View.GONE);
+        mokagramInlinePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        mokagramInlinePill.setTypeface(AndroidUtilities.bold());
+        mokagramInlinePill.setPadding(dp(12), dp(6), dp(12), dp(6));
+        mokagramInlinePill.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText, themeDelegate));
+        mokagramInlinePill.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                dp(14),
+                Theme.getColor(Theme.key_featuredStickers_addButton, themeDelegate),
+                Theme.getColor(Theme.key_featuredStickers_addButtonPressed, themeDelegate)));
+        mokagramInlinePill.setOnClickListener(v -> {
+            if (!TextUtils.isEmpty(mokagramInlineAccepted) && chatActivityEnterView != null) {
+                CharSequence cur = chatActivityEnterView.getFieldText();
+                if (cur != null && cur.toString().equals(mokagramInlineQuery)) {
+                    chatActivityEnterView.setFieldText(mokagramInlineAccepted);
+                    if (chatActivityEnterView.getEditField() != null) {
+                        chatActivityEnterView.getEditField().setSelection(mokagramInlineAccepted.length());
+                    }
+                }
+            }
+            if (mokagramInlinePill != null) {
+                mokagramInlinePill.setVisibility(View.GONE);
+            }
+        });
+        contentView.addView(mokagramInlinePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 14, 0, 14, 68));
+        chatInputBubbleContainer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateMokagramInlinePillPosition());
+
         if (chatMode != MODE_EDIT_BUSINESS_LINK) {
             chatActivityEnterView.checkChannelRights();
         }
@@ -13278,6 +13309,97 @@ public class ChatActivity extends BaseFragment implements
         }
         timerHintView.setText(LocaleController.formatString("AutoDeleteSetInfo", R.string.AutoDeleteSetInfo, time));
         timerHintView.showForView(avatarContainer.getTimeItem(), true);
+    }
+
+    private void updateMokagramInlineHint(CharSequence text) { // Mokagram: inline evaluator preview
+        if (mokagramInlinePill == null) {
+            return;
+        }
+        if (!org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.enabled") || TextUtils.isEmpty(text)) {
+            mokagramInlineAccepted = "";
+            mokagramInlineQuery = "";
+            mokagramInlinePill.setVisibility(View.GONE);
+            return;
+        }
+        String raw = text.toString();
+        String aliases = org.telegram.messenger.mokagram.MokagramSettings.getString("commands.aliases");
+        String display = null;
+        String accept = null;
+        String[] calc = org.telegram.messenger.mokagram.QuickCommandsParser.calcPreview(raw, aliases);
+        if (calc != null) {
+            display = "= " + calc[1];
+            accept = calc[0] + " = " + calc[1];
+        } else {
+            org.telegram.messenger.mokagram.InlineEvaluator.Conversion cr =
+                    org.telegram.messenger.mokagram.QuickCommandsParser.crPreview(
+                            raw, aliases, org.telegram.messenger.mokagram.CurrencyRatesCache.getRates());
+            if (cr != null) {
+                org.telegram.messenger.mokagram.CurrencyRatesCache.refresh(true, () -> {
+                    if (chatActivityEnterView != null) {
+                        updateMokagramInlineHint(chatActivityEnterView.getFieldText());
+                    }
+                });
+                if (!cr.needsRates) {
+                    display = "= " + cr.compact;
+                    accept = cr.text;
+                }
+            } else {
+                org.telegram.messenger.mokagram.InlineEvaluator.Options opts = new org.telegram.messenger.mokagram.InlineEvaluator.Options();
+                opts.math = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.math");
+                opts.degrees = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.degrees");
+                opts.units = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.units");
+                opts.currency = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.currency");
+                opts.timeZones = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.timezones");
+                org.telegram.messenger.mokagram.InlineEvaluator.Result res =
+                        org.telegram.messenger.mokagram.InlineEvaluator.evaluate(
+                                raw, opts, org.telegram.messenger.mokagram.CurrencyRatesCache.getRates());
+                if (res != null) {
+                    if (res.needsRates) {
+                        org.telegram.messenger.mokagram.CurrencyRatesCache.refresh(false, () -> {
+                            if (chatActivityEnterView != null) {
+                                updateMokagramInlineHint(chatActivityEnterView.getFieldText());
+                            }
+                        });
+                    } else if (!TextUtils.isEmpty(res.value)) {
+                        display = "= " + res.value;
+                        accept = res.value;
+                        if (res.kind == org.telegram.messenger.mokagram.InlineEvaluator.Kind.CURRENCY) {
+                            org.telegram.messenger.mokagram.CurrencyRatesCache.refresh(false, null);
+                        }
+                    }
+                }
+            }
+        }
+        if (TextUtils.isEmpty(display)) {
+            mokagramInlineAccepted = "";
+            mokagramInlineQuery = "";
+            mokagramInlinePill.setVisibility(View.GONE);
+            return;
+        }
+        mokagramInlineQuery = raw;
+        mokagramInlineAccepted = accept;
+        mokagramInlinePill.setText(display);
+        mokagramInlinePill.setVisibility(View.VISIBLE);
+        updateMokagramInlinePillPosition();
+    }
+
+    private void updateMokagramInlinePillPosition() {
+        if (mokagramInlinePill == null || mokagramInlinePill.getVisibility() != View.VISIBLE || chatInputBubbleContainer == null || contentView == null) {
+            return;
+        }
+        int contentH = contentView.getHeight();
+        int bubbleTop = chatInputBubbleContainer.getTop();
+        int bubbleH = chatInputBubbleContainer.getHeight();
+        int bottomOffset = (contentH > 0 && bubbleTop > 0)
+                ? (contentH - bubbleTop + dp(6))
+                : (Math.max(bubbleH, dp(52)) + dp(14));
+        if (mokagramInlinePill.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mokagramInlinePill.getLayoutParams();
+            if (lp.bottomMargin != bottomOffset) {
+                lp.bottomMargin = bottomOffset;
+                mokagramInlinePill.setLayoutParams(lp);
+            }
+        }
     }
 
     private void showScheduledHint() {

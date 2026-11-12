@@ -7375,6 +7375,25 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             CharSequence message = messageEditText == null ? "" : messageEditText.getTextToUse();
+            String quickCmdResult = org.telegram.messenger.mokagram.QuickCommands.tryHandle( // Mokagram: quick commands & snippets
+                    currentAccount,
+                    parentFragment,
+                    dialog_id,
+                    parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0,
+                    message,
+                    replyingMessageObject,
+                    getThreadMessage());
+            if (quickCmdResult != null) {
+                if (quickCmdResult.isEmpty()) {
+                    if (messageEditText != null) {
+                        messageEditText.setText("");
+                    }
+                    return;
+                }
+                message = quickCmdResult;
+            } else if (org.telegram.messenger.mokagram.MokagramSettings.getBool("snippets.enabled")) {
+                message = org.telegram.messenger.mokagram.SnippetsStore.expand(message);
+            }
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat)) {
