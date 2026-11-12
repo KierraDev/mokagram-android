@@ -61,6 +61,7 @@ public class AvatarDrawable extends Drawable {
     private float scaleSize = 1f;
     private StringBuilder stringBuilder = new StringBuilder(5);
     private int roundRadius = -1;
+    private int mokaPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE;
 
     private int gradientTop, gradientBottom;
     private int gradientColor1, gradientColor2;
@@ -219,6 +220,7 @@ public class AvatarDrawable extends Drawable {
 
     public void setInfo(int currentAccount, TLRPC.User user) {
         if (user != null) {
+            mokaPeerType = org.telegram.ui.mokagram.AvatarShapeRenderer.peerTypeForObject(user); // Mokagram: track peer type for avatar shape
             setInfo(user.id, user.first_name, user.last_name, null, user != null && user.color != null ? UserObject.getColorId(user) : null, UserObject.getPeerColorForAvatar(currentAccount, user));
             drawDeleted = UserObject.isDeleted(user);
         }
@@ -250,6 +252,7 @@ public class AvatarDrawable extends Drawable {
 
     public void setAvatarType(int value) {
         avatarType = value;
+        mokaPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE;
         rotate45Background = false;
         hasAdvancedGradient = false;
         hasGradient = false;
@@ -343,6 +346,7 @@ public class AvatarDrawable extends Drawable {
     }
     public void setInfo(int currentAccount, TLRPC.Chat chat) {
         if (chat != null) {
+            mokaPeerType = org.telegram.ui.mokagram.AvatarShapeRenderer.peerTypeForObject(chat); // Mokagram: track peer type for avatar shape
             setInfo(chat.id, chat.title, null, null, chat != null && chat.color != null ? ChatObject.getColorId(chat) : null, ChatObject.getPeerColorForAvatar(currentAccount, chat));
         }
     }
@@ -588,9 +592,12 @@ public class AvatarDrawable extends Drawable {
                 canvas.save();
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
+            int mokaShape = roundRadius <= 0 ? org.telegram.ui.mokagram.AvatarShapeRenderer.shapeForPeerType(mokaPeerType) : 0;
             if (roundRadius > 0) {
                 AndroidUtilities.rectTmp.set(0, 0, size, size);
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, backgroundPaint);
+            } else if (mokaShape > 0) {
+                canvas.drawPath(org.telegram.ui.mokagram.AvatarShapeRenderer.getPath(mokaShape, 0, 0, size, size), backgroundPaint);
             } else {
                 canvas.drawCircle(size / 2.0f, size / 2.0f, size / 2.0f, backgroundPaint);
             }

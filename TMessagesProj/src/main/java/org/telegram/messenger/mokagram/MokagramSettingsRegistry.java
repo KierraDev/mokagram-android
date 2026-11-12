@@ -314,18 +314,51 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("look.round_bubbles", CAT_LOOK, "look_chat", "MokaSecLookChat", "MokaLookBubbleRadius")
             .desc("MokaLookBubbleRadiusDesc")
             .alt("💬", 0xffff375f)
-            .intVal(18, 6, 28)
-            .pendingAndroid()));
+            .intVal(17, 6, 28)));
+        list.add(new Entry(new Builder("bubbles.enabled", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaBubblesEnabled")
+            .desc("MokaBubblesEnabledDesc")
+            .alt("🎨", 0xffff375f)
+            .boolVal(false)));
         list.add(new Entry(new Builder("look.bubble_out_bg", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaLookOutColor")
             .desc("MokaLookOutColorDesc")
             .alt("🎨", 0xffff375f)
             .colorVal("")
-            .pendingAndroid()));
+            .dependsOn("bubbles.enabled")));
+        list.add(new Entry(new Builder("look.bubble_out_text", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaLookOutTextColor")
+            .desc("MokaLookOutTextColorDesc")
+            .alt("✏️", 0xffff375f)
+            .colorVal("")
+            .dependsOn("bubbles.enabled")));
+        list.add(new Entry(new Builder("look.bubble_in_bg", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaLookInColor")
+            .desc("MokaLookInColorDesc")
+            .alt("🎨", 0xffff375f)
+            .colorVal("")
+            .dependsOn("bubbles.enabled")));
+        list.add(new Entry(new Builder("look.bubble_in_text", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaLookInTextColor")
+            .desc("MokaLookInTextColorDesc")
+            .alt("✏️", 0xffff375f)
+            .colorVal("")
+            .dependsOn("bubbles.enabled")));
         list.add(new Entry(new Builder("look.avatar_shape_users", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShape")
             .desc("MokaLookAvatarShapeDesc")
             .alt("👤", 0xffff375f)
-            .choiceVal(0, "MokaShapeCircle", "MokaShapeSquircle", "MokaShapeHexagon", "MokaShapeDiamond")
-            .pendingAndroid()));
+            .choiceVal(0, AvatarShapes.CHOICE_RES)));
+        list.add(new Entry(new Builder("look.avatar_shape_bots", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShapeBots")
+            .desc("MokaLookAvatarShapeBotsDesc")
+            .alt("🤖", 0xffff375f)
+            .choiceVal(0, AvatarShapes.CHOICE_RES)));
+        list.add(new Entry(new Builder("look.avatar_shape_groups", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShapeGroups")
+            .desc("MokaLookAvatarShapeGroupsDesc")
+            .alt("👥", 0xffff375f)
+            .choiceVal(0, AvatarShapes.CHOICE_RES)));
+        list.add(new Entry(new Builder("look.avatar_shape_channels", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShapeChannels")
+            .desc("MokaLookAvatarShapeChannelsDesc")
+            .alt("📢", 0xffff375f)
+            .choiceVal(0, AvatarShapes.CHOICE_RES)));
+        list.add(new Entry(new Builder("look.avatar_shape_forums", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShapeForums")
+            .desc("MokaLookAvatarShapeForumsDesc")
+            .alt("🗂", 0xffff375f)
+            .choiceVal(0, AvatarShapes.CHOICE_RES)));
         list.add(new Entry(new Builder("look.app_icon", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaAppIcon")
             .desc("MokaAppIconDesc")
             .alt("📱", 0xffff375f)

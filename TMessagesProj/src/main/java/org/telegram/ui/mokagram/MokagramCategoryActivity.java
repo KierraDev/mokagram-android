@@ -209,6 +209,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                     overrideVal = cnt > 0 ? String.valueOf(cnt) : MokaUi.str(ctx, "MokaNone");
                 }
                 cell.bind(entry, searchQuery, overrideVal, () -> {
+                    org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
                     if (entry.requiresRestart) {
                         MokaUi.scheduleRestartPrompt(this);
                     }
@@ -270,6 +271,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         switch (entry.kind) {
             case BOOL:
                 MokagramSettings.setBool(entry.key, !MokagramSettings.getBool(entry.key));
+                org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
                 if (entry.requiresRestart) {
                     MokaUi.scheduleRestartPrompt(this);
                 }
@@ -286,6 +288,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                     MokagramSettings.getString(entry.key),
                     color -> {
                         MokagramSettings.setString(entry.key, color);
+                        org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
                         if (entry.requiresRestart) {
                             MokaUi.scheduleRestartPrompt(this);
                         }
@@ -351,6 +354,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         builder.setTitle(MokaUi.str(ctx, entry.titleRes));
         builder.setItems(labels, (d, which) -> {
             MokagramSettings.setInt(entry.key, which);
+            org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
             if ("look.app_icon".equals(entry.key)) {
                 org.telegram.ui.LauncherIconController.LauncherIcon[] icons =
                     org.telegram.ui.LauncherIconController.LauncherIcon.values();

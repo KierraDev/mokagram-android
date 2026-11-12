@@ -9003,6 +9003,10 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        Integer mokaColor = org.telegram.messenger.mokagram.MokagramAppearance.overrideChatColor(key); // Mokagram: custom bubble/text colors
+        if (mokaColor != null) {
+            return mokaColor;
+        }
         if (!ignoreAnimation && animatingColors != null) {
             int index = animatingColors.indexOfKey(key);
             if (index >= 0) {

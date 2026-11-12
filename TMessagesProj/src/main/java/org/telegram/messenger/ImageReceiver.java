@@ -237,6 +237,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     private boolean forceLoding;
     private long currentTime;
     private int fileLoadingPriority = FileLoader.PRIORITY_NORMAL;
+    private int mokaAvatarPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE; // Mokagram: peer type for custom avatar shapes
 
     private int currentLayerNum;
     public boolean ignoreNotifications;
@@ -484,6 +485,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                 hasStripped = chat.photo.stripped_thumb != null;
             }
         }
+        final int newMokaPeerType = org.telegram.ui.mokagram.AvatarShapeRenderer.peerTypeForObject(object);
         if (vectorImageMarkup != null && vectorType != 0) {
             VectorAvatarThumbDrawable drawable = new VectorAvatarThumbDrawable(vectorImageMarkup, isPremium, vectorType);
             setImageBitmap(drawable);
@@ -510,6 +512,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                 }
             }
         }
+        mokaAvatarPeerType = newMokaPeerType;
 
     }
 
@@ -1094,6 +1097,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void clearImage() {
+        mokaAvatarPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE;
         for (int a = 0; a < 4; a++) {
             recycleBitmap(null, a);
         }
@@ -1404,7 +1408,19 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         roundPaint.setAlpha(alpha);
                         roundRect.set(drawRegion);
 
-                        if (isRoundRect && useRoundRadius) {
+                        final int mokaShape = (useRoundRadius && roundRadius[0] > 0 && mokaAvatarPeerType >= 0) ? org.telegram.ui.mokagram.AvatarShapeRenderer.shapeForPeerType(mokaAvatarPeerType) : 0;
+                        if (mokaShape > 0) {
+                            try {
+                                if (canvas != null) {
+                                    canvas.drawPath(org.telegram.ui.mokagram.AvatarShapeRenderer.getPath(mokaShape, roundRect), roundPaint);
+                                }
+                            } catch (Exception e) {
+                                if (backgroundThreadDrawHolder == null) {
+                                    onBitmapException(bitmapDrawable);
+                                }
+                                FileLog.e(e);
+                            }
+                        } else if (isRoundRect && useRoundRadius) {
                             try {
                                 if (canvas != null) {
                                     if (roundRadius[0] == 0) {
@@ -1514,7 +1530,19 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
 
                         roundPaint.setAlpha(alpha);
 
-                        if (isRoundRect && useRoundRadius) {
+                        final int mokaShape = (useRoundRadius && roundRadius[0] > 0 && mokaAvatarPeerType >= 0) ? org.telegram.ui.mokagram.AvatarShapeRenderer.shapeForPeerType(mokaAvatarPeerType) : 0;
+                        if (mokaShape > 0) {
+                            try {
+                                if (canvas != null) {
+                                    canvas.drawPath(org.telegram.ui.mokagram.AvatarShapeRenderer.getPath(mokaShape, roundRect), roundPaint);
+                                }
+                            } catch (Exception e) {
+                                if (backgroundThreadDrawHolder == null) {
+                                    onBitmapException(bitmapDrawable);
+                                }
+                                FileLog.e(e);
+                            }
+                        } else if (isRoundRect && useRoundRadius) {
                             try {
                                 if (canvas != null) {
                                     if (roundRadius[0] == 0) {
