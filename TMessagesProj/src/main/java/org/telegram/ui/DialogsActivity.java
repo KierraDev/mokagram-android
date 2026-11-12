@@ -580,6 +580,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Nullable
     private ActionBarMenuSubItem pin2Item;
     @Nullable
+    private ActionBarMenuSubItem localPinItem; // Mokagram: look.local_pins
+    @Nullable
     private ActionBarMenuSubItem addToFolderItem;
     @Nullable
     private ActionBarMenuSubItem removeFromFolderItem;
@@ -709,6 +711,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int block = 106;
     private final static int archive2 = 107;
     private final static int pin2 = 108;
+    private final static int local_pin = 112; // Mokagram: look.local_pins
     private final static int add_to_folder = 109;
     private final static int remove_from_folder = 110;
     private final static int community_ungroup = 111;
@@ -4011,6 +4014,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     hideActionMode(false);
                 } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
+                } else if (id == local_pin) { // Mokagram: look.local_pins
+                    if (!selectedDialogs.isEmpty()) {
+                        boolean anyPinned = false;
+                        for (int i = 0; i < selectedDialogs.size(); i++) {
+                            boolean nowPinned = org.telegram.messenger.mokagram.LocalPinsController.toggle(currentAccount, selectedDialogs.get(i));
+                            anyPinned |= nowPinned;
+                        }
+                        BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, LocaleController.getString(anyPinned ? R.string.MokaLocalPinned : R.string.MokaLocalUnpinned)).show();
+                        hideActionMode(false);
+                    }
                 }
             }
         });
@@ -6746,6 +6759,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         actionMode.addView(new View(getContext()), LayoutHelper.createLinear(5, LayoutHelper.MATCH_PARENT));
         archiveItem = otherItem.addSubItem(archive, R.drawable.msg_archive, LocaleController.getString(R.string.Archive));
         pin2Item = otherItem.addSubItem(pin2, R.drawable.msg_pin, LocaleController.getString(R.string.DialogPin));
+        localPinItem = otherItem.addSubItem(local_pin, R.drawable.msg_pin, LocaleController.getString(R.string.MokaLocalPin)); // Mokagram: look.local_pins
         addToFolderItem = otherItem.addSubItem(add_to_folder, R.drawable.msg_addfolder, LocaleController.getString(R.string.FilterAddTo));
         removeFromFolderItem = otherItem.addSubItem(remove_from_folder, R.drawable.msg_removefolder, LocaleController.getString(R.string.FilterRemoveFrom));
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
@@ -9983,6 +9997,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 pin2Item.setText(LocaleController.getString(R.string.DialogUnpin));
             }
         }
+        if (localPinItem != null) { // Mokagram: look.local_pins
+            boolean allLocalPinned = !selectedDialogs.isEmpty();
+            for (int i = 0; i < selectedDialogs.size(); i++) {
+                if (!org.telegram.messenger.mokagram.LocalPinsController.isPinned(selectedDialogs.get(i))) {
+                    allLocalPinned = false;
+                    break;
+                }
+            }
+            localPinItem.setText(LocaleController.getString(allLocalPinned ? R.string.MokaLocalUnpin : R.string.MokaLocalPin));
+        }
     }
 
     private boolean validateSlowModeDialog(long dialogId) {
@@ -12799,7 +12823,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("look.hide_stories", false) || communityId != 0) { // Mokagram: look.hide_stories
+            onlySelfStories = false;
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();

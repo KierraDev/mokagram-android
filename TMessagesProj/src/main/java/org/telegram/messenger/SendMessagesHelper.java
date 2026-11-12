@@ -2246,6 +2246,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        if (messages.size() > 100 && !(messages.size() > 0 && !DialogObject.isEncryptedDialog(peer) && org.telegram.messenger.mokagram.CopyForwardHelper.needsCopy(currentAccount, messages))) { // Mokagram: chats.selection_limit chunked forwards
+            int res = 0;
+            for (int start = 0; start < messages.size(); start += 100) {
+                int end = Math.min(start + 100, messages.size());
+                ArrayList<MessageObject> chunk = new ArrayList<>(messages.subList(start, end));
+                res = sendMessage(chunk, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams);
+            }
+            return res;
+        }
         if (!DialogObject.isEncryptedDialog(peer) // Mokagram: chats.bypass_protection copy-forward
                 && org.telegram.messenger.mokagram.CopyForwardHelper.needsCopy(currentAccount, messages)) {
             org.telegram.messenger.mokagram.CopyForwardHelper.copyForward(

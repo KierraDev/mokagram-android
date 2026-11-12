@@ -646,6 +646,9 @@ public class MessageObject {
     }
 
     public boolean hasMediaSpoilers() {
+        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("chats.reveal_spoilers", false)) { // Mokagram: chats.reveal_spoilers
+            return false;
+        }
         return !isRepostPreview && (messageOwner.media != null && messageOwner.media.spoiler || needDrawBluredPreview()) || isHiddenSensitive();
     }
 
@@ -9128,7 +9131,7 @@ public class MessageObject {
             linesOffset += currentBlockLinesCount;
 
             block.spoilers.clear();
-            if (!isSpoilersRevealed && !spoiledLoginCode) {
+            if (!isSpoilersRevealed && !spoiledLoginCode && !org.telegram.messenger.mokagram.MokagramSettings.getBool("chats.reveal_spoilers", false)) { // Mokagram: chats.reveal_spoilers
                 int right = linesMaxWidthWithLeft;
                 if (block.quote) {
                     right -= AndroidUtilities.dp(32);

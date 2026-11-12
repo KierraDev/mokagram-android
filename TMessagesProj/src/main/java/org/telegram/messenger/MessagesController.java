@@ -1446,7 +1446,19 @@ public class MessagesController extends BaseController implements NotificationCe
             return -1;
         } else if (!(dialog1 instanceof TLRPC.TL_dialogFolder) && dialog2 instanceof TLRPC.TL_dialogFolder) {
             return 1;
-        } else if (!dialog1.pinned && dialog2.pinned) {
+        } else {
+            int lp1 = org.telegram.messenger.mokagram.LocalPinsController.pinIndex(dialog1.id); // Mokagram: look.local_pins
+            int lp2 = org.telegram.messenger.mokagram.LocalPinsController.pinIndex(dialog2.id);
+            if (lp1 != lp2) {
+                if (lp1 == 0) {
+                    return 1;
+                } else if (lp2 == 0) {
+                    return -1;
+                }
+                return Integer.compare(lp1, lp2);
+            }
+        }
+        if (!dialog1.pinned && dialog2.pinned) {
             return 1;
         } else if (dialog1.pinned && !dialog2.pinned) {
             return -1;
@@ -6847,6 +6859,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean putUser(TLRPC.User user, boolean fromCache, boolean force) {
         org.telegram.messenger.mokagram.Badges.apply(user);
+        org.telegram.messenger.mokagram.RelativeLastSeenTracker.onUserUpdated(user); // Mokagram: privacy.relativeLastSeen
         if (user == null) {
             return false;
         }
@@ -9313,6 +9326,18 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId) {
+        if (taskId == 0 && !cacheOnly && messages != null && messages.size() > 100) { // Mokagram: chats.selection_limit chunked deletes
+            for (int start = 0; start < messages.size(); start += 100) {
+                int end = Math.min(start + 100, messages.size());
+                ArrayList<Integer> chunk = new ArrayList<>(messages.subList(start, end));
+                ArrayList<Long> randomChunk = null;
+                if (randoms != null && randoms.size() >= end) {
+                    randomChunk = new ArrayList<>(randoms.subList(start, end));
+                }
+                deleteMessages(chunk, randomChunk, encryptedChat, dialogId, forAll, mode, cacheOnly, 0, null, topicId, movedToScheduled, movedToScheduledMessageId);
+            }
+            return;
+        }
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
@@ -19996,6 +20021,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (currentUser != null) {
                             currentUser.id = update.user_id;
                             currentUser.status = update.status;
+                            org.telegram.messenger.mokagram.RelativeLastSeenTracker.onUserUpdated(currentUser); // Mokagram: privacy.relativeLastSeen
                         }
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
@@ -21696,6 +21722,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("adblock.hideSponsored", true)) { // Mokagram: adblock.hideSponsored
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;

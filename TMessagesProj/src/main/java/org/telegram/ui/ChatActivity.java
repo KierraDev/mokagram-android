@@ -1264,6 +1264,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_VIEW_STATISTICS = 115;
     public final static int OPTION_WELCOME_REVERT = 116;
     public final static int OPTION_SEND_MONEY = 117;
+    public final static int OPTION_COPY_WITH_AUTHOR = 9001; // Mokagram: copy with author
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -1800,7 +1801,7 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     }
                     if (messageObject.contentType == 0) {
-                        if (selected && selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= 100) {
+                        if (selected && selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= org.telegram.messenger.mokagram.MokagramTweaks.selectionLimit()) { // Mokagram: chats.selection_limit
                             limitReached = true;
                         } else {
                             limitReached = false;
@@ -19394,7 +19395,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             } else {
-                if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= 100) {
+                if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= org.telegram.messenger.mokagram.MokagramTweaks.selectionLimit()) { // Mokagram: chats.selection_limit
                     AndroidUtilities.shakeView(selectedMessagesCountTextView);
                     Vibrator vibrator = (Vibrator) ApplicationLoader.applicationContext.getSystemService(Context.VIBRATOR_SERVICE);
                     if (vibrator != null) {
@@ -25235,7 +25236,7 @@ public class ChatActivity extends BaseFragment implements
     private Pattern sponsoredUrlPattern;
     private MessageObject botSponsoredMessage;
     private void addSponsoredMessages(boolean animated) {
-        if (sponsoredMessagesAdded || chatMode != 0 || !ChatObject.isChannel(currentChat) && !UserObject.isBot(currentUser) || !forwardEndReached[0] || getUserConfig().isPremium() && getMessagesController().isSponsoredDisabled() || isReport()) {
+        if (sponsoredMessagesAdded || chatMode != 0 || !ChatObject.isChannel(currentChat) && !UserObject.isBot(currentUser) || !forwardEndReached[0] || getUserConfig().isPremium() && getMessagesController().isSponsoredDisabled() || isReport() || org.telegram.messenger.mokagram.MokagramSettings.getBool("adblock.hideSponsored", true)) { // Mokagram: adblock.hideSponsored
             return;
         }
         MessagesController.SponsoredMessagesInfo res = getMessagesController().getSponsoredMessages(dialog_id);
@@ -25648,6 +25649,13 @@ public class ChatActivity extends BaseFragment implements
             arr = filtered;
         }
         FileLog.d("processNewMessages " + arr.size() + " messages");
+        if (arr != null && !arr.isEmpty()) { // Mokagram: privacy.relativeLastSeen
+            for (MessageObject msg : arr) {
+                if (msg != null && !msg.isOutOwner() && msg.getFromChatId() > 0) {
+                    org.telegram.messenger.mokagram.RelativeLastSeenTracker.record(msg.getFromChatId());
+                }
+            }
+        }
 
         final boolean isBot = UserObject.isBot(currentUser);
         final boolean isStreamingTopic = isBot && BotForumHelper.getInstance(currentAccount).isStreamingTopic(getDialogId(), getTopicId());
@@ -33754,6 +33762,15 @@ public class ChatActivity extends BaseFragment implements
                 undoView.showWithAction(0, UndoView.ACTION_MESSAGE_COPIED, null);
                 break;
             }
+            case OPTION_COPY_WITH_AUTHOR: { // Mokagram: copy with author
+                if (org.telegram.messenger.mokagram.MokagramTweaks.copyWithAuthor(currentAccount, selectedObject)) {
+                    createUndoView();
+                    if (undoView != null) {
+                        undoView.showWithAction(0, UndoView.ACTION_MESSAGE_COPIED, null);
+                    }
+                }
+                break;
+            }
             case OPTION_SAVE_TO_GALLERY: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -40573,6 +40590,18 @@ public class ChatActivity extends BaseFragment implements
                 try {
                     cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                 } catch (Exception ignore) {}
+                return;
+            }
+            if (org.telegram.messenger.mokagram.MokagramSettings.getBool("bots.copyButtonData", true)) { // Mokagram: bots.copyButtonData
+                String payload = org.telegram.messenger.mokagram.MokagramTweaks.extractBotButtonPayload(button);
+                if (payload != null && !payload.isEmpty()) {
+                    AndroidUtilities.addToClipboard(payload);
+                    try {
+                        cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    } catch (Exception ignore) {}
+                    String preview = payload.length() > 60 ? payload.substring(0, 60) + "..." : payload;
+                    BulletinFactory.of(ChatActivity.this).createCopyBulletin(LocaleController.getString(R.string.MokaBotButtonCopied) + ": " + preview).show();
+                }
             }
         }
 
@@ -46364,6 +46393,9 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
+                    items.add(LocaleController.getString(R.string.MokaCopyWithAuthor)); // Mokagram: copy with author
+                    options.add(OPTION_COPY_WITH_AUTHOR);
+                    icons.add(R.drawable.msg_copy);
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {
@@ -46673,6 +46705,9 @@ public class ChatActivity extends BaseFragment implements
                 if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral)) {
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
+                    icons.add(R.drawable.msg_copy);
+                    items.add(LocaleController.getString(R.string.MokaCopyWithAuthor)); // Mokagram: copy with author
+                    options.add(OPTION_COPY_WITH_AUTHOR);
                     icons.add(R.drawable.msg_copy);
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {

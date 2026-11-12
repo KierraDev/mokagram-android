@@ -361,13 +361,16 @@ public final class PeekController {
     }
 
     public static CharSequence augment(int account, TLRPC.User user, CharSequence telegramText) {
-        if (telegramText == null || !available(account, user) || !isStatusHidden(user)) {
+        if (telegramText == null || user == null) {
             return telegramText;
         }
-        PeekResult result = loadResult(account, user.id);
-        if (result == null) {
-            return telegramText;
+        CharSequence resultText = telegramText;
+        if (available(account, user) && isStatusHidden(user)) {
+            PeekResult result = loadResult(account, user.id);
+            if (result != null) {
+                return resultText + " \u00b7 " + exactText(result);
+            }
         }
-        return telegramText + " \u00b7 " + exactText(result);
+        return RelativeLastSeenTracker.augment(user, resultText);
     }
 }

@@ -78,6 +78,9 @@ public class LocaleController {
 
     private volatile FastDateFormat formatterDay;
     public FastDateFormat getFormatterDay() {
+        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("time.showSeconds", false)) { // Mokagram: time.showSeconds
+            return getFormatterDayWithSeconds();
+        }
         if (formatterDay == null) {
             synchronized (this) {
                 if (formatterDay == null) {
@@ -2867,6 +2870,12 @@ public class LocaleController {
     }
 
     public static String formatShortNumber(int number, int[] rounded) {
+        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("look.fullNumbers", false)) { // Mokagram: look.fullNumbers
+            if (rounded != null && rounded.length > 0) {
+                rounded[0] = number;
+            }
+            return org.telegram.messenger.mokagram.MokagramTweaks.formatFullNumber(number);
+        }
         StringBuilder K = new StringBuilder();
         int lastDec = 0;
         int KCount = 0;

@@ -160,7 +160,7 @@ public final class MokagramSettingsRegistry {
         cats.add(new CategoryMeta(CAT_PRIVACY, "MokaCatPrivacy", "👻", 0xff34c759, true));
         cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, false));
         cats.add(new CategoryMeta(CAT_HISTORY, "MokaCatHistory", "🗑", 0xffff453a, false));
-        cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, false));
+        cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, true));
         cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, false));
         cats.add(new CategoryMeta(CAT_SYSTEM, "MokaCatSystem", "⚙️", 0xff8e8e93, true));
         cats.add(new CategoryMeta(CAT_TOOLS, "MokaCatTools", "🔧", 0xff64d2ff, false));
@@ -296,8 +296,21 @@ public final class MokagramSettingsRegistry {
             .desc("MokaStripMetadataDesc")
             .alt("🖼", 0xff34c759)
             .boolVal(false)));
+        list.add(new Entry(new Builder("privacy.relativeLastSeen", CAT_PRIVACY, "regdate", "MokaSecRegDate", "MokaRelativeLastSeen")
+            .desc("MokaRelativeLastSeenDesc")
+            .alt("🕒", 0xff34c759)
+            .boolVal(false)));
 
         // --- LOOK: Customization & Appearance ---
+        list.add(new Entry(new Builder("look.hide_stories", CAT_LOOK, "look_chat_list", "MokaSecLookChatList", "MokaHideStories")
+            .desc("MokaHideStoriesDesc")
+            .alt("🙈", 0xffff375f)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("look.fullNumbers", CAT_LOOK, "look_chat_list", "MokaSecLookChatList", "MokaFullNumbers")
+            .desc("MokaFullNumbersDesc")
+            .example("12.4K -> 12 457")
+            .alt("🔢", 0xffff375f)
+            .boolVal(false)));
         list.add(new Entry(new Builder("look.round_bubbles", CAT_LOOK, "look_chat", "MokaSecLookChat", "MokaLookBubbleRadius")
             .desc("MokaLookBubbleRadiusDesc")
             .alt("💬", 0xffff375f)
@@ -326,14 +339,30 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("adblock.hideSponsored", CAT_CHATS, "adblock", "MokaSecAdblock", "MokaHideSponsored")
             .desc("MokaHideSponsoredDesc")
             .alt("⛔️", 0xff0a84ff)
-            .boolVal(true)
-            .pendingAndroid()));
+            .boolVal(true)));
+        list.add(new Entry(new Builder("chats.reveal_spoilers", CAT_CHATS, "chats_messages", "MokaSecChatMessages", "MokaRevealSpoilers")
+            .desc("MokaRevealSpoilersDesc")
+            .alt("👁", 0xff0a84ff)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("chats.short_edited", CAT_CHATS, "chats_messages", "MokaSecChatMessages", "MokaShortEdited")
+            .desc("MokaShortEditedDesc")
+            .alt("✏️", 0xff0a84ff)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("chats.selection_limit", CAT_CHATS, "chats_messages", "MokaSecChatMessages", "MokaSelectionLimit")
+            .desc("MokaSelectionLimitDesc")
+            .alt("☑️", 0xff0a84ff)
+            .intVal(500, 100, 3000)));
+        list.add(new Entry(new Builder("bots.copyButtonData", CAT_CHATS, "chats_messages", "MokaSecChatMessages", "MokaCopyBotButton")
+            .desc("MokaCopyBotButtonDesc")
+            .alt("🤖", 0xff0a84ff)
+            .boolVal(true)));
         list.add(new Entry(new Builder("time.showSeconds", CAT_CHATS, "chats_time", "MokaSecChatTime", "MokaShowSeconds")
             .desc("MokaShowSecondsDesc")
             .example("14:30 -> 14:30:45")
             .alt("⏳", 0xff0a84ff)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
+        list.add(new Entry(new Builder("chats.local_pins", CAT_LOOK, "look_chat_list", "MokaSecLookChatList", "MokaLocalPin")
+            .stringVal("").hidden()));
 
         // --- HISTORY: Deleted & Edit History (Stage 3) ---
         list.add(new Entry(new Builder("history.save_deleted", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveDeleted")

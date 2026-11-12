@@ -13566,7 +13566,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     boolean containsDate = false;
                     if (position == idRow) {
                         String idStr = org.telegram.messenger.mokagram.StreamerMode.maskSelfIfActive(currentAccount, userId, org.telegram.messenger.mokagram.StreamerPolicy.Field.ID, String.valueOf(userId)); // Mokagram: streamer.id
-                        detailCell.setTextAndValue(idStr, "ID", false);
+                        TLRPC.User idUser = getMessagesController().getUser(userId); // Mokagram: ID + DC + offline RegDate
+                        int dcId = org.telegram.messenger.mokagram.MokagramTweaks.getPeerDcId(idUser, null);
+                        String dcLabel = org.telegram.messenger.mokagram.RegDateEstimator.dcCity(dcId, org.telegram.messenger.mokagram.MokagramTweaks.isRussian());
+                        StringBuilder label = new StringBuilder("ID");
+                        if (!dcLabel.isEmpty()) {
+                            label.append(" · ").append(dcLabel);
+                        }
+                        if (org.telegram.messenger.mokagram.MokagramSettings.getBool("regdate.show", true)) {
+                            String regEst = org.telegram.messenger.mokagram.Badges.offlineRegDate(currentAccount, userId, false);
+                            if (!regEst.isEmpty()) {
+                                label.append(" · ").append(regEst);
+                            }
+                        }
+                        detailCell.setTextAndValue(idStr, label.toString(), false);
                         containsDate = true;
                     } else if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);

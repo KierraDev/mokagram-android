@@ -262,13 +262,29 @@ public final class Badges {
         return raw;
     }
 
-    // Дата регистрации через бота (ключ DateReg лежит на сервере бота, не в приложении).
+    public static String offlineRegDate(int account, long userId, boolean isChat) {
+        if (userId <= 0) {
+            return "";
+        }
+        if (isChat) {
+            return RegDateEstimator.formatEstimate(RegDateEstimator.estimateChatOrChannel(userId), russian());
+        }
+        long photoDate = 0L;
+        TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
+        if (full != null && full.profile_photo != null && full.profile_photo.date > 0) {
+            photoDate = full.profile_photo.date;
+        }
+        return RegDateEstimator.formatEstimate(RegDateEstimator.estimateUser(userId, photoDate), russian());
+    }
+
+    // Дата регистрации через бота с офлайн-оценкой по ID в качестве запаса.
     public static void regDate(int account, long userId, Result result) {
         final String cached = prefs().getString("regdate." + userId, null);
         if (cached != null) {
             result.done(cached);
             return;
         }
+        final String fallback = offlineRegDate(account, userId, false);
         ensureBot(account, () -> {
             final TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
             req.bot = botUser;
@@ -285,13 +301,13 @@ public final class Badges {
                         }
                     }
                 }
-                final String value = text;
-                if (value != null) {
-                    prefs().edit().putString("regdate." + userId, value).apply();
+                final String value = (text != null && !text.isEmpty()) ? text : fallback;
+                if (text != null && !text.isEmpty()) {
+                    prefs().edit().putString("regdate." + userId, text).apply();
                 }
                 handler.post(() -> result.done(value));
             });
-        }, () -> handler.post(() -> result.done(null)));
+        }, () -> handler.post(() -> result.done(fallback)));
     }
 
     private static void refresh(int account) {
