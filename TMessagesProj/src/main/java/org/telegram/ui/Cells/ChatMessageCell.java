@@ -18524,6 +18524,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentMessageObject.messageOwner.video_processing_pending) {
             timeString = formatString(R.string.ScheduledTimeApprox, timeString);
         }
+        if (currentMessageObject.deleted) { // Mokagram: deleted ghost badge
+            timeString = getString(R.string.MokaHistoryDeletedBadge) + " " + timeString;
+        }
+        if (!org.telegram.ui.mokagram.ScamGuardUi.inspectMessageWarning(currentAccount, currentMessageObject).isEmpty()) { // Mokagram: scam warning badge
+            timeString = "! " + getString(R.string.MokaScamBadge) + " " + timeString;
+        }
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
                 currentTimeString = timeString + ", ";

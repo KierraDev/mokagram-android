@@ -19921,6 +19921,13 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int b = 0, size = editingMessages.size(); b < size; b++) {
                 TLRPC.TL_messages_messages messagesRes = new TLRPC.TL_messages_messages();
                 ArrayList<MessageObject> messageObjects = editingMessages.valueAt(b);
+                if (org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldSaveEdited()) { // Mokagram: capture pre-edit text
+                    final long editDialogId = editingMessages.keyAt(b);
+                    final ArrayList<MessageObject> editSnapshot = new ArrayList<>(messageObjects);
+                    getMessagesStorage().getStorageQueue().postRunnable(() ->
+                        org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount)
+                            .recordPreEditFromStorage(getMessagesStorage(), editDialogId, editSnapshot));
+                }
                 for (int a = 0, size2 = messageObjects.size(); a < size2; a++) {
                     messagesRes.messages.add(messageObjects.get(a).messageOwner);
                 }
@@ -22034,6 +22041,9 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         getNotificationCenter().postNotificationName(NotificationCenter.didReceiveNewMessages, dialogId, messages, scheduled, mode);
+        if (!scheduled && mode == ChatActivity.MODE_DEFAULT) { // Mokagram: chat spam guards
+            org.telegram.messenger.mokagram.ChatGuards.onIncomingMessages(currentAccount, dialogId, messages);
+        }
 
         if (lastMessage == null || scheduled) {
             return false;

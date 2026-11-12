@@ -1108,17 +1108,21 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 return;
             }
             if (!SharedConfig.checkPasscode(password)) {
-                SharedConfig.increaseBadPasscodeTries();
-                if (SharedConfig.passcodeRetryInMs > 0) {
-                    checkRetryTextView();
+                org.telegram.messenger.mokagram.FakePasscode.Entry fakeEntry =
+                    org.telegram.messenger.mokagram.FakePasscode.checkAndExecute(password); // Mokagram: fake passcode
+                if (fakeEntry == null || !fakeEntry.unlocks) {
+                    SharedConfig.increaseBadPasscodeTries();
+                    if (SharedConfig.passcodeRetryInMs > 0) {
+                        checkRetryTextView();
+                    }
+                    passwordEditText.setText("");
+                    passwordEditText2.eraseAllCharacters(true);
+                    onPasscodeError();
+                    if (backgroundDrawable instanceof MotionBackgroundDrawable) {
+                        rotateBackgroundBack((MotionBackgroundDrawable) backgroundDrawable);
+                    }
+                    return;
                 }
-                passwordEditText.setText("");
-                passwordEditText2.eraseAllCharacters(true);
-                onPasscodeError();
-                if (backgroundDrawable instanceof MotionBackgroundDrawable) {
-                    rotateBackgroundBack((MotionBackgroundDrawable) backgroundDrawable);
-                }
-                return;
             }
         }
         dismissing = true;

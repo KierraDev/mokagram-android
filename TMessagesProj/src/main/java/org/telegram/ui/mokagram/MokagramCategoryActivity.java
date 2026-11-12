@@ -321,6 +321,12 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             DcPingDialog.show(this);
         } else if ("misc.stars_stats".equals(key)) {
             StarsStatsSheet.show(this);
+        } else if ("history.browser".equals(key)) {
+            presentFragment(new MokagramHistoryActivity());
+        } else if ("history.filters_ui".equals(key)) {
+            presentFragment(new RegexFiltersActivity());
+        } else if ("passcode.fake_manage".equals(key)) {
+            presentFragment(new FakePasscodeActivity());
         } else if ("update.check".equals(key)) {
             org.telegram.messenger.mokagram.MokagramUpdater.check(this);
         } else if ("system.export_mokaset".equals(key)) {

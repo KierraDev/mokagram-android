@@ -158,8 +158,8 @@ public final class MokagramSettingsRegistry {
         cats.add(new CategoryMeta(CAT_PLUGINS, "MokaCatPlugins", "🧩", 0xffff9f0a, false));
         cats.add(new CategoryMeta(CAT_LOOK, "MokaCatLook", "🎨", 0xffff375f, true));
         cats.add(new CategoryMeta(CAT_PRIVACY, "MokaCatPrivacy", "👻", 0xff34c759, true));
-        cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, false));
-        cats.add(new CategoryMeta(CAT_HISTORY, "MokaCatHistory", "🗑", 0xffff453a, false));
+        cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, true));
+        cats.add(new CategoryMeta(CAT_HISTORY, "MokaCatHistory", "🗑", 0xffff453a, true));
         cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, true));
         cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, false));
         cats.add(new CategoryMeta(CAT_SYSTEM, "MokaCatSystem", "⚙️", 0xff8e8e93, true));
@@ -372,35 +372,112 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("chats.local_pins", CAT_LOOK, "look_chat_list", "MokaSecLookChatList", "MokaLocalPin")
             .stringVal("").hidden()));
 
-        // --- HISTORY: Deleted & Edit History (Stage 3) ---
+        // --- HISTORY: Deleted & Edit History + Filters (Stage 3.4) ---
         list.add(new Entry(new Builder("history.save_deleted", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveDeleted")
             .desc("MokaHistorySaveDeletedDesc")
             .alt("🗑", 0xffff453a)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
+        list.add(new Entry(new Builder("history.show_ghosts", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistoryShowGhosts")
+            .desc("MokaHistoryShowGhostsDesc")
+            .alt("👻", 0xffff453a)
+            .boolVal(true)
+            .dependsOn("history.save_deleted")));
+        list.add(new Entry(new Builder("history.dim_deleted", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistoryDimDeleted")
+            .desc("MokaHistoryDimDeletedDesc")
+            .alt("🌫", 0xffff453a)
+            .boolVal(true)
+            .dependsOn("history.show_ghosts")));
         list.add(new Entry(new Builder("history.save_edited", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveEdited")
             .desc("MokaHistorySaveEditedDesc")
             .alt("✏️", 0xffff453a)
-            .boolVal(false)
-            .dependsOn("history.save_deleted")
-            .pendingAndroid()));
+            .boolVal(false)));
+        list.add(new Entry(new Builder("history.save_for_bots", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveBots")
+            .desc("MokaHistorySaveBotsDesc")
+            .alt("🤖", 0xffff453a)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("history.browser", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistoryBrowserTitle")
+            .desc("MokaHistoryBrowserDesc")
+            .alt("📖", 0xffff453a)
+            .actionVal("MokaOpen")));
         list.add(new Entry(new Builder("history.keep_days", CAT_HISTORY, "history_limits", "MokaSecHistoryLimits", "MokaHistoryKeepDays")
             .desc("MokaHistoryKeepDaysDesc")
             .alt("🗓", 0xffff453a)
-            .intVal(30, 1, 365)
-            .pendingAndroid()));
+            .intVal(30, 1, 365)));
+        list.add(new Entry(new Builder("history.filters_enabled", CAT_HISTORY, "history_filters", "MokaSecFilters", "MokaRegexFiltersEnabled")
+            .desc("MokaRegexFiltersEnabledDesc")
+            .alt("🧹", 0xffff453a)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("history.filters_ui", CAT_HISTORY, "history_filters", "MokaSecFilters", "MokaRegexFiltersTitle")
+            .desc("MokaRegexFiltersDesc")
+            .alt("⚙️", 0xffff453a)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("history.regex_rules", CAT_HISTORY, "history_filters", "MokaSecFilters", "MokaRegexFiltersTitle")
+            .stringVal("").hidden()));
 
-        // --- SECURITY (Stage 3) ---
+        // --- SECURITY (Stage 3.4) ---
         list.add(new Entry(new Builder("scam.guard", CAT_SECURITY, "security_scam", "MokaSecSecurity", "MokaScamGuard")
             .desc("MokaScamGuardDesc")
             .alt("🛡", 0xff30d158)
-            .boolVal(true)
-            .pendingAndroid()));
+            .boolVal(true)));
         list.add(new Entry(new Builder("guard.contacts_only", CAT_SECURITY, "security_scam", "MokaSecSecurity", "MokaContactsOnlyPm")
             .desc("MokaContactsOnlyPmDesc")
             .alt("🔐", 0xff30d158)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("guard.only_strangers", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardOnlyStrangers")
+            .desc("MokaGuardOnlyStrangersDesc")
+            .alt("👤", 0xff30d158)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("guard.stickers", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardStickers")
+            .desc("MokaGuardStickersDesc")
+            .alt("🚫", 0xff30d158)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("guard.sticker_count", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardStickerCount")
+            .desc("MokaGuardStickerCountDesc")
+            .alt("🔢", 0xff30d158)
+            .intVal(5, 2, 50)
+            .dependsOn("guard.stickers")));
+        list.add(new Entry(new Builder("guard.sticker_seconds", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardStickerSeconds")
+            .desc("MokaGuardStickerSecondsDesc")
+            .alt("⏱", 0xff30d158)
+            .intVal(10, 1, 120)
+            .dependsOn("guard.stickers")));
+        list.add(new Entry(new Builder("guard.threats", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardThreats")
+            .desc("MokaGuardThreatsDesc")
+            .alt("⚠️", 0xff30d158)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("guard.threat_words", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardThreatWords")
+            .desc("MokaGuardThreatWordsDesc")
+            .alt("📝", 0xff30d158)
+            .stringVal("dox, swat, сват, докс")
+            .dependsOn("guard.threats")));
+        list.add(new Entry(new Builder("guard.threat_exempt", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardThreatExempt")
+            .desc("MokaGuardThreatExemptDesc")
+            .alt("✅", 0xff30d158)
+            .stringVal("")
+            .dependsOn("guard.threats")));
+        list.add(new Entry(new Builder("guard.mass_add", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardMassAdd")
+            .desc("MokaGuardMassAddDesc")
+            .alt("🛡", 0xff30d158)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("guard.mass_count", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardMassCount")
+            .desc("MokaGuardMassCountDesc")
+            .alt("🔢", 0xff30d158)
+            .intVal(3, 2, 20)
+            .dependsOn("guard.mass_add")));
+        list.add(new Entry(new Builder("guard.mass_minutes", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardMassMinutes")
+            .desc("MokaGuardMassMinutesDesc")
+            .alt("⏱", 0xff30d158)
+            .intVal(10, 1, 180)
+            .dependsOn("guard.mass_add")));
+        list.add(new Entry(new Builder("guard.mass_leave", CAT_SECURITY, "security_guards", "MokaSecGuards", "MokaGuardMassLeave")
+            .desc("MokaGuardMassLeaveDesc")
+            .alt("🚪", 0xff30d158)
             .boolVal(false)
-            .pendingAndroid()));
+            .dependsOn("guard.mass_add")));
+        list.add(new Entry(new Builder("passcode.fake_manage", CAT_SECURITY, "security_passcode", "MokaSecPasscode", "MokaFakePasscodeTitle")
+            .desc("MokaFakePasscodeDesc")
+            .alt("🔑", 0xff30d158)
+            .actionVal("MokaOpen")));
 
         // --- MUSIC (Stage 5) ---
         list.add(new Entry(new Builder("player.motion_covers", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicMotionCovers")

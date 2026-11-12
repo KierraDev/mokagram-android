@@ -1271,6 +1271,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_MOKA_QUOTE = 9002; // Mokagram: quote image builder
     public final static int OPTION_MOKA_INFO = 9003; // Mokagram: message info sheet
     public final static int OPTION_MOKA_SAVEINATOR = 9004; // Mokagram: saveinator downloader
+    public final static int OPTION_MOKA_EDIT_HISTORY = 9005; // Mokagram: edit history sheet
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -21533,6 +21534,9 @@ public class ChatActivity extends BaseFragment implements
             if (currentChat != null && currentChat.creator && (action instanceof TLRPC.TL_messageActionChatCreate || dropPhotoAction != null && action == dropPhotoAction)) {
                 continue;
             }
+            if (org.telegram.messenger.mokagram.RegexFilterStore.shouldHideInChat(currentAccount, dialog_id, obj)) { // Mokagram: hide blocked / regex filtered
+                continue;
+            }
             if (obj.messageOwner.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
                 continue;
             }
@@ -26827,6 +26831,15 @@ public class ChatActivity extends BaseFragment implements
                 obj.deleted = true;
                 if (obj.scheduled && sent) {
                     obj.scheduledSent = true;
+                }
+                if (org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldShowGhost(chatMode, sent, obj)) { // Mokagram: keep deleted message as ghost in chat
+                    if (chatAdapter != null) {
+                        int gIdx = chatAdapter.isFiltered && filteredMessagesDict != null ? chatAdapter.filteredMessages.indexOf(filteredMessagesDict.get(mid)) : messages.indexOf(obj);
+                        if (gIdx >= 0) {
+                            chatAdapter.notifyItemChanged(chatAdapter.messagesStartRow + gIdx);
+                        }
+                    }
+                    continue;
                 }
                 if (editingMessageObject == obj) {
                     hideFieldPanel(true);
@@ -33924,6 +33937,12 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_MOKA_EDIT_HISTORY: { // Mokagram: edit history sheet
+                if (selectedObject != null) {
+                    org.telegram.ui.mokagram.MokagramEditHistorySheet.show(this, selectedObject);
+                }
+                break;
+            }
             case OPTION_SAVE_TO_GALLERY: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -37211,6 +37230,12 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (Browser.urlMustNotHaveConfirmation(urlFinal)) {
                     forceAlert = false;
+                }
+                final boolean forceAlertFinal = forceAlert;
+                if (org.telegram.ui.mokagram.ScamGuardUi.checkLinkClick(this, messageObject, url, urlFinal, () -> { // Mokagram: scam guard link check
+                    processExternalUrl(2, urlFinal, url, null, forceAlertFinal, false);
+                })) {
+                    return;
                 }
                 processExternalUrl(2, urlFinal, url, cell, forceAlert, false);
             }
@@ -46979,6 +47004,11 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(R.string.MokaSaveinatorTitle));
                 options.add(OPTION_MOKA_SAVEINATOR);
                 icons.add(R.drawable.msg_download);
+            }
+            if (org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount).hasRevisions(dialog_id, selectedObject.getId())) {
+                items.add(LocaleController.getString(R.string.MokaEditHistoryTitle));
+                options.add(OPTION_MOKA_EDIT_HISTORY);
+                icons.add(R.drawable.msg_recent);
             }
             items.add(LocaleController.getString(R.string.MokaMsgInfoTitle));
             options.add(OPTION_MOKA_INFO);

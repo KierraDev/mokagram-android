@@ -14631,14 +14631,18 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         }
-                        if (!DialogObject.isEncryptedDialog(did) && !deleteFiles && did != currentUser) {
+                        final boolean mokaSaveDeleted = org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldSaveDeleted();
+                        if (!DialogObject.isEncryptedDialog(did) && !deleteFiles && did != currentUser && !mokaSaveDeleted) {
                             continue;
                         }
                         NativeByteBuffer data = cursor.byteBufferValue(1);
                         if (data != null) {
                             TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                             message.readAttachPath(data, currentUser);
-                            if (deletedMessages != null) {
+                            if (mokaSaveDeleted) { // Mokagram: save deleted message snapshot
+                                org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount).recordDeleted(did, message);
+                            }
+                            if (deletedMessages != null && (DialogObject.isEncryptedDialog(did) || deleteFiles || did == currentUser)) {
                                 deletedMessages.add(message);
                             }
                             data.reuse();
