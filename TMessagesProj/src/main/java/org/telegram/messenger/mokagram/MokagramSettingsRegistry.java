@@ -1,0 +1,417 @@
+// This file is part of mokaGram, https://github.com/ecronxy/mokagram-android
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.telegram.messenger.mokagram;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Pure-Java single registry of mokaGram settings matching Desktop Mokagram::Settings.
+ * UI layers resolve localized text through Android resources via *Key fields.
+ */
+public final class MokagramSettingsRegistry {
+    private MokagramSettingsRegistry() {
+    }
+
+    public enum Kind {
+        BOOL,
+        INT,
+        CHOICE,
+        STRING,
+        COLOR,
+        ACTION
+    }
+
+    public static final String CAT_IMPORTANT = "important";
+    public static final String CAT_PLUGINS = "plugins";
+    public static final String CAT_LOOK = "look";
+    public static final String CAT_PRIVACY = "privacy";
+    public static final String CAT_SECURITY = "security";
+    public static final String CAT_HISTORY = "history";
+    public static final String CAT_CHATS = "chats";
+    public static final String CAT_MUSIC = "music";
+    public static final String CAT_SYSTEM = "system";
+    public static final String CAT_TOOLS = "tools";
+    public static final String CAT_COMMANDS = "commands";
+
+    public static final class CategoryMeta {
+        public final String id;
+        public final String titleRes;
+        public final String altEmoji;
+        public final int accentColor;
+        public final boolean availableOnAndroid;
+
+        CategoryMeta(String id, String titleRes, String altEmoji, int accentColor, boolean availableOnAndroid) {
+            this.id = id;
+            this.titleRes = titleRes;
+            this.altEmoji = altEmoji;
+            this.accentColor = accentColor;
+            this.availableOnAndroid = availableOnAndroid;
+        }
+    }
+
+    public static final class Entry {
+        public final String key;
+        public final String category;
+        public final String sectionId;
+        public final String sectionTitleRes;
+        public final String sectionNoteRes;
+        public final String sectionIcon;
+        public final String titleRes;
+        public final String descriptionRes;
+        public final String example;
+        public final String icon;
+        public final String altEmoji;
+        public final int plateColor;
+        public final Kind kind;
+        public final Object defaultValue;
+        public final int minValue;
+        public final int maxValue;
+        public final String[] choiceRes;
+        public final String dependsOn;
+        public final boolean requiresRestart;
+        public final boolean hidden;
+        public final boolean availableOnAndroid;
+
+        Entry(Builder b) {
+            this.key = b.key;
+            this.category = b.category;
+            this.sectionId = b.sectionId;
+            this.sectionTitleRes = b.sectionTitleRes;
+            this.sectionNoteRes = b.sectionNoteRes;
+            this.sectionIcon = b.sectionIcon;
+            this.titleRes = b.titleRes;
+            this.descriptionRes = b.descriptionRes;
+            this.example = b.example;
+            this.icon = b.icon;
+            this.altEmoji = b.altEmoji;
+            this.plateColor = b.plateColor;
+            this.kind = b.kind;
+            this.defaultValue = b.defaultValue;
+            this.minValue = b.minValue;
+            this.maxValue = b.maxValue;
+            this.choiceRes = b.choiceRes;
+            this.dependsOn = b.dependsOn;
+            this.requiresRestart = b.requiresRestart;
+            this.hidden = b.hidden;
+            this.availableOnAndroid = b.availableOnAndroid;
+        }
+    }
+
+    private static final class Builder {
+        String key;
+        String category;
+        String sectionId;
+        String sectionTitleRes;
+        String sectionNoteRes = "";
+        String sectionIcon = "settings";
+        String titleRes;
+        String descriptionRes = "";
+        String example = "";
+        String icon = "settings";
+        String altEmoji = "";
+        int plateColor = 0xff0a84ff;
+        Kind kind = Kind.BOOL;
+        Object defaultValue = Boolean.FALSE;
+        int minValue = 0;
+        int maxValue = 100;
+        String[] choiceRes = new String[0];
+        String dependsOn = "";
+        boolean requiresRestart = false;
+        boolean hidden = false;
+        boolean availableOnAndroid = true;
+
+        Builder(String key, String category, String sectionId, String sectionTitleRes, String titleRes) {
+            this.key = key;
+            this.category = category;
+            this.sectionId = sectionId;
+            this.sectionTitleRes = sectionTitleRes;
+            this.titleRes = titleRes;
+        }
+
+        Builder desc(String v) { this.descriptionRes = v; return this; }
+        Builder note(String v) { this.sectionNoteRes = v; return this; }
+        Builder example(String v) { this.example = v; return this; }
+        Builder alt(String emoji, int color) { this.altEmoji = emoji; this.plateColor = color; return this; }
+        Builder boolVal(boolean v) { this.kind = Kind.BOOL; this.defaultValue = v; return this; }
+        Builder intVal(int v, int min, int max) { this.kind = Kind.INT; this.defaultValue = v; this.minValue = min; this.maxValue = max; return this; }
+        Builder choiceVal(int v, String... res) { this.kind = Kind.CHOICE; this.defaultValue = v; this.choiceRes = res; return this; }
+        Builder stringVal(String v) { this.kind = Kind.STRING; this.defaultValue = v; return this; }
+        Builder colorVal(String v) { this.kind = Kind.COLOR; this.defaultValue = v; return this; }
+        Builder actionVal(String defaultLabelRes) { this.kind = Kind.ACTION; this.defaultValue = defaultLabelRes; return this; }
+        Builder dependsOn(String k) { this.dependsOn = k; return this; }
+        Builder restart() { this.requiresRestart = true; return this; }
+        Builder hidden() { this.hidden = true; return this; }
+        Builder pendingAndroid() { this.availableOnAndroid = false; return this; }
+    }
+
+    private static final List<CategoryMeta> CATEGORIES;
+    private static final List<Entry> ENTRIES;
+    private static final Map<String, Entry> BY_KEY;
+
+    static {
+        List<CategoryMeta> cats = new ArrayList<>();
+        cats.add(new CategoryMeta(CAT_IMPORTANT, "MokaCatImportant", "⚠️", 0xffff3b30, true));
+        cats.add(new CategoryMeta(CAT_PLUGINS, "MokaCatPlugins", "🧩", 0xffff9f0a, false));
+        cats.add(new CategoryMeta(CAT_LOOK, "MokaCatLook", "🎨", 0xffff375f, true));
+        cats.add(new CategoryMeta(CAT_PRIVACY, "MokaCatPrivacy", "👻", 0xff34c759, true));
+        cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, false));
+        cats.add(new CategoryMeta(CAT_HISTORY, "MokaCatHistory", "🗑", 0xffff453a, false));
+        cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, false));
+        cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, false));
+        cats.add(new CategoryMeta(CAT_SYSTEM, "MokaCatSystem", "⚙️", 0xff8e8e93, true));
+        cats.add(new CategoryMeta(CAT_TOOLS, "MokaCatTools", "🔧", 0xff64d2ff, false));
+        cats.add(new CategoryMeta(CAT_COMMANDS, "MokaCatCommands", "⌨️", 0xff5e5ce6, false));
+        CATEGORIES = Collections.unmodifiableList(cats);
+
+        List<Entry> list = new ArrayList<>();
+
+        // --- PRIVACY: Ghost Mode (active on Android) ---
+        list.add(new Entry(new Builder("ghost.enabled", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostMode")
+            .desc("MokaGhostEnabledDesc")
+            .note("MokaGhostSectionNote")
+            .alt("👻", 0xff34c759)
+            .boolVal(false)));
+        list.add(new Entry(new Builder("ghost.read", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostDontRead")
+            .desc("MokaGhostDontReadDesc")
+            .alt("✅", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("ghost.enabled")));
+        list.add(new Entry(new Builder("ghost.online", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideOnline")
+            .desc("MokaGhostHideOnlineDesc")
+            .alt("🔵", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("ghost.enabled")));
+        list.add(new Entry(new Builder("ghost.typing", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideTyping")
+            .desc("MokaGhostHideTypingDesc")
+            .alt("✏️", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("ghost.enabled")));
+        list.add(new Entry(new Builder("ghost.stories", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideStories")
+            .desc("MokaGhostHideStoriesDesc")
+            .alt("👁", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("ghost.enabled")));
+        list.add(new Entry(new Builder("ghost.offline_on_enable", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostOfflineOnEnable")
+            .desc("MokaGhostOfflineOnEnableDesc")
+            .alt("🔵", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("ghost.enabled")));
+        list.add(new Entry(new Builder("ghost.schedule_label", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostSchedule")
+            .desc("MokaGhostScheduleDesc")
+            .alt("🗓", 0xff34c759)
+            .actionVal("MokaOff")));
+
+        // Hidden Ghost sub-keys (compatible with desktop .mokaset)
+        list.add(new Entry(new Builder("ghost.schedule", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostSchedule")
+            .boolVal(false).hidden()));
+        list.add(new Entry(new Builder("ghost.sched_read", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostDontRead")
+            .boolVal(true).hidden()));
+        list.add(new Entry(new Builder("ghost.sched_online", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideOnline")
+            .boolVal(true).hidden()));
+        list.add(new Entry(new Builder("ghost.sched_typing", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideTyping")
+            .boolVal(true).hidden()));
+        list.add(new Entry(new Builder("ghost.sched_stories", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostHideStories")
+            .boolVal(false).hidden()));
+        list.add(new Entry(new Builder("ghost.schedule_from", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostScheduleFrom")
+            .stringVal("23:00").hidden()));
+        list.add(new Entry(new Builder("ghost.schedule_to", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostScheduleTo")
+            .stringVal("07:00").hidden()));
+        list.add(new Entry(new Builder("ghost.exceptions", CAT_PRIVACY, "ghost", "MokaGhostMode", "MokaGhostExceptions")
+            .stringVal("").hidden()));
+
+        // --- PRIVACY: RegDate (profile ID + registration date via @mokagent already active on Android) ---
+        list.add(new Entry(new Builder("regdate.show", CAT_PRIVACY, "regdate", "MokaSecRegDate", "MokaRegDateShow")
+            .desc("MokaRegDateShowDesc")
+            .alt("🗓", 0xff34c759)
+            .boolVal(true)));
+
+        // --- PRIVACY: Desktop preset-compatible keys for Stage 2 ---
+        list.add(new Entry(new Builder("streamer.enabled", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerEnabled")
+            .desc("MokaStreamerEnabledDesc")
+            .note("MokaStreamerSectionNote")
+            .alt("🫣", 0xff34c759)
+            .boolVal(false)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("streamer.phone", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerPhone")
+            .desc("MokaStreamerPhoneDesc")
+            .example("+7 912 345 -> +• •••")
+            .alt("🔒", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("streamer.enabled")
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("streamer.username", CAT_PRIVACY, "streamer", "MokaSecStreamer", "MokaStreamerUsername")
+            .desc("MokaStreamerUsernameDesc")
+            .example("@user -> @••••")
+            .alt("👤", 0xff34c759)
+            .boolVal(true)
+            .dependsOn("streamer.enabled")
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("privacy.strip_metadata", CAT_PRIVACY, "metadata", "MokaSecMetadata", "MokaStripMetadata")
+            .desc("MokaStripMetadataDesc")
+            .alt("🖼", 0xff34c759)
+            .boolVal(false)
+            .pendingAndroid()));
+
+        // --- LOOK: Customization & Appearance ---
+        list.add(new Entry(new Builder("look.round_bubbles", CAT_LOOK, "look_chat", "MokaSecLookChat", "MokaLookBubbleRadius")
+            .desc("MokaLookBubbleRadiusDesc")
+            .alt("💬", 0xffff375f)
+            .intVal(18, 6, 28)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("look.bubble_out_bg", CAT_LOOK, "look_colors", "MokaSecLookColors", "MokaLookOutColor")
+            .desc("MokaLookOutColorDesc")
+            .alt("🎨", 0xffff375f)
+            .colorVal("")
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("look.avatar_shape_users", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShape")
+            .desc("MokaLookAvatarShapeDesc")
+            .alt("👤", 0xffff375f)
+            .choiceVal(0, "MokaShapeCircle", "MokaShapeSquircle", "MokaShapeHexagon", "MokaShapeDiamond")
+            .pendingAndroid()));
+
+        // --- CHATS: Preset-compatible keys for Stage 2-3 ---
+        list.add(new Entry(new Builder("chats.bypass_protection", CAT_CHATS, "chats_protect", "MokaSecBypassProtect", "MokaBypassProtection")
+            .desc("MokaBypassProtectionDesc")
+            .alt("🔓", 0xff0a84ff)
+            .boolVal(false)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("filters.hide_blocked", CAT_CHATS, "blocked", "MokaSecBlocked", "MokaHideBlocked")
+            .desc("MokaHideBlockedDesc")
+            .alt("🚫", 0xff0a84ff)
+            .boolVal(false)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("adblock.hideSponsored", CAT_CHATS, "adblock", "MokaSecAdblock", "MokaHideSponsored")
+            .desc("MokaHideSponsoredDesc")
+            .alt("⛔️", 0xff0a84ff)
+            .boolVal(true)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("time.showSeconds", CAT_CHATS, "chats_time", "MokaSecChatTime", "MokaShowSeconds")
+            .desc("MokaShowSecondsDesc")
+            .example("14:30 -> 14:30:45")
+            .alt("⏳", 0xff0a84ff)
+            .boolVal(false)
+            .pendingAndroid()));
+
+        // --- HISTORY: Deleted & Edit History (Stage 3) ---
+        list.add(new Entry(new Builder("history.save_deleted", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveDeleted")
+            .desc("MokaHistorySaveDeletedDesc")
+            .alt("🗑", 0xffff453a)
+            .boolVal(false)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("history.save_edited", CAT_HISTORY, "history_main", "MokaSecHistory", "MokaHistorySaveEdited")
+            .desc("MokaHistorySaveEditedDesc")
+            .alt("✏️", 0xffff453a)
+            .boolVal(false)
+            .dependsOn("history.save_deleted")
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("history.keep_days", CAT_HISTORY, "history_limits", "MokaSecHistoryLimits", "MokaHistoryKeepDays")
+            .desc("MokaHistoryKeepDaysDesc")
+            .alt("🗓", 0xffff453a)
+            .intVal(30, 1, 365)
+            .pendingAndroid()));
+
+        // --- SECURITY (Stage 3) ---
+        list.add(new Entry(new Builder("scam.guard", CAT_SECURITY, "security_scam", "MokaSecSecurity", "MokaScamGuard")
+            .desc("MokaScamGuardDesc")
+            .alt("🛡", 0xff30d158)
+            .boolVal(true)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("guard.contacts_only", CAT_SECURITY, "security_scam", "MokaSecSecurity", "MokaContactsOnlyPm")
+            .desc("MokaContactsOnlyPmDesc")
+            .alt("🔐", 0xff30d158)
+            .boolVal(false)
+            .pendingAndroid()));
+
+        // --- MUSIC (Stage 5) ---
+        list.add(new Entry(new Builder("player.motion_covers", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicMotionCovers")
+            .desc("MokaMusicMotionCoversDesc")
+            .alt("🎞", 0xffbf5af2)
+            .boolVal(true)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("lyrics.enabled", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicLyrics")
+            .desc("MokaMusicLyricsDesc")
+            .alt("🎵", 0xffbf5af2)
+            .boolVal(true)
+            .pendingAndroid()));
+
+        // --- TOOLS (Stage 3) ---
+        list.add(new Entry(new Builder("inline.enabled", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaToolsInline")
+            .desc("MokaToolsInlineDesc")
+            .example("2+2 -> 4")
+            .alt("🔧", 0xff64d2ff)
+            .boolVal(true)
+            .pendingAndroid()));
+        list.add(new Entry(new Builder("quote.watermark", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteWatermark")
+            .desc("MokaQuoteWatermarkDesc")
+            .alt("💎", 0xff64d2ff)
+            .boolVal(true)
+            .pendingAndroid()));
+
+        // --- SYSTEM: Badges / Lag / Preset Data (.mokaset export/import/reset active now!) ---
+        list.add(new Entry(new Builder("badges.enabled", CAT_SYSTEM, "system_badges", "MokaSecBadges", "MokaBadgesShow")
+            .desc("MokaBadgesShowDesc")
+            .alt("⭐️", 0xff8e8e93)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("lag.fps_counter", CAT_SYSTEM, "system_perf", "MokaSecPerf", "MokaShowFps")
+            .desc("MokaShowFpsDesc")
+            .alt("📈", 0xff8e8e93)
+            .boolVal(false)
+            .pendingAndroid()));
+
+        list.add(new Entry(new Builder("system.export_mokaset", CAT_SYSTEM, "system_data", "MokaSecData", "MokaDataExport")
+            .desc("MokaDataExportDesc")
+            .note("MokaDataSectionNote")
+            .alt("📤", 0xff8e8e93)
+            .actionVal("")));
+        list.add(new Entry(new Builder("system.import_mokaset", CAT_SYSTEM, "system_data", "MokaSecData", "MokaDataImport")
+            .desc("MokaDataImportDesc")
+            .alt("📥", 0xff8e8e93)
+            .actionVal("")));
+        list.add(new Entry(new Builder("system.reset_all", CAT_SYSTEM, "system_data", "MokaSecData", "MokaDataResetAll")
+            .desc("MokaDataResetAllDesc")
+            .alt("↩️", 0xffff453a)
+            .actionVal("")));
+
+        ENTRIES = Collections.unmodifiableList(list);
+        Map<String, Entry> map = new LinkedHashMap<>();
+        for (Entry e : list) {
+            map.put(e.key, e);
+        }
+        BY_KEY = Collections.unmodifiableMap(map);
+    }
+
+    public static List<CategoryMeta> categories() {
+        return CATEGORIES;
+    }
+
+    public static CategoryMeta findCategory(String id) {
+        for (CategoryMeta c : CATEGORIES) {
+            if (c.id.equals(id)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public static List<Entry> entries() {
+        return ENTRIES;
+    }
+
+    public static List<Entry> entriesForCategory(String categoryId) {
+        List<Entry> result = new ArrayList<>();
+        for (Entry e : ENTRIES) {
+            if (e.category.equals(categoryId)) {
+                result.add(e);
+            }
+        }
+        return result;
+    }
+
+    public static Entry find(String key) {
+        return BY_KEY.get(key);
+    }
+}
