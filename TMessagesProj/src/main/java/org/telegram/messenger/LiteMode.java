@@ -150,9 +150,6 @@ public class LiteMode {
         if (flag == FLAG_LIQUID_GLASS && android.os.Build.VERSION.SDK_INT >= 33) {
             return true; // Mokagram: liquid glass всегда включён
         }
-        if (flag == FLAG_LIQUID_GLASS && android.os.Build.VERSION.SDK_INT >= 33) {
-            return true; // Mokagram: liquid glass всегда включён
-        }
         if (flag == FLAG_CHAT_FORUM_TWOCOLUMN && AndroidUtilities.isTablet()) {
             // always enabled for tablets
             return true;
@@ -162,10 +159,7 @@ public class LiteMode {
 
     public static boolean isEnabledSetting(int flag) {
         if (flag == FLAG_LIQUID_GLASS && android.os.Build.VERSION.SDK_INT >= 33) {
-            return true;
-        }
-        if (flag == FLAG_LIQUID_GLASS && android.os.Build.VERSION.SDK_INT >= 33) {
-            return true;
+            return true; // Mokagram: liquid glass всегда включён
         }
         return (getValue(true) & flag) > 0;
     }

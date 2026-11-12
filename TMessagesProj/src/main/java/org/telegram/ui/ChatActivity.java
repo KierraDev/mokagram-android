@@ -31374,9 +31374,9 @@ public class ChatActivity extends BaseFragment implements
             popupLayout.setBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
             MessageSeenView messageSeenView = null;
 
-            // Mokagram: меню сообщения как на десктопе: сплошной фон, скругление 24, без размытия
+            // Mokagram: меню сообщения как на десктопе: сплошной фон из темы, скругление 22dp
             final android.graphics.drawable.GradientDrawable mokaMenuBg = new android.graphics.drawable.GradientDrawable();
-            mokaMenuBg.setColor(0xff2c2c2e);
+            mokaMenuBg.setColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
             mokaMenuBg.setCornerRadius(dp(22));
             popupLayout.setBackground(new android.graphics.drawable.InsetDrawable(mokaMenuBg, dp(8)));
 

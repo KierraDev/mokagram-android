@@ -377,15 +377,25 @@ public class Switch extends View {
             return;
         }
 
-        // Mokagram: переключатель в стиле md3
-        int width = AndroidUtilities.dp(36);
-        int trackHeight = AndroidUtilities.dp(22);
+        // Mokagram: переключатель в стиле md3 (40x24dp по design.md)
+        int width = AndroidUtilities.dp(40);
+        int trackHeight = AndroidUtilities.dp(24);
         int x = (getMeasuredWidth() - width) / 2;
         float y = (getMeasuredHeight() - trackHeight) / 2f;
         int ty = getMeasuredHeight() / 2;
         int tx = x + trackHeight / 2 + (int) ((width - trackHeight) * progress);
         float thumbRadius = trackHeight * (0.25f + 0.125f * progress);
 
+        int subTextColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+        if (Color.alpha(subTextColor) == 0) {
+            subTextColor = 0xff8e8e93;
+        }
+        int thumbOnColor = (thumbCheckedColorKey == Theme.key_windowBackgroundWhite || thumbCheckedColorKey == Theme.key_windowBackgroundWhiteBlackText)
+            ? Theme.getColor(Theme.key_windowBackgroundCheckText, resourcesProvider)
+            : Theme.getColor(thumbCheckedColorKey, resourcesProvider);
+        if (Color.alpha(thumbOnColor) == 0) {
+            thumbOnColor = 0xffffffff;
+        }
 
         int color1;
         int color2;
@@ -424,10 +434,16 @@ public class Switch extends View {
                 colorProgress = progress;
             }
 
-            color1 = processColor(Theme.getColor(trackColorKey, resourcesProvider));
-            color2 = processColor(Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider)); // Mokagram: цвет темы пользователя
-            if (a == 0 && iconDrawable != null && lastIconColor != (isChecked ? color2 : color1)) {
-                iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? color2 : color1), PorterDuff.Mode.MULTIPLY));
+            int checkedKey = (trackCheckedColorKey == Theme.key_switch2TrackChecked || trackCheckedColorKey == Theme.key_switchTrackChecked)
+                ? Theme.key_chats_actionBackground
+                : trackCheckedColorKey;
+            color2 = processColor(Theme.getColor(checkedKey, resourcesProvider));
+            boolean defaultOffTrack = (trackColorKey == Theme.key_switchTrack || trackColorKey == Theme.key_switch2Track);
+            color1 = defaultOffTrack
+                ? Color.argb(0, Color.red(color2), Color.green(color2), Color.blue(color2))
+                : processColor(Theme.getColor(trackColorKey, resourcesProvider));
+            if (a == 0 && iconDrawable != null && lastIconColor != (isChecked ? color2 : subTextColor)) {
+                iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? color2 : subTextColor), PorterDuff.Mode.MULTIPLY));
             }
 
             r1 = Color.red(color1);
@@ -445,24 +461,29 @@ public class Switch extends View {
             alpha = (int) (a1 + (a2 - a1) * colorProgress);
             color = ((alpha & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff);
             paint.setColor(color);
-            paint2.setColor(color);
+            paint2.setColor(isChecked ? color2 : subTextColor);
 
             rectF.set(x, y, x + width, y + trackHeight);
-            canvasToDraw.drawRoundRect(rectF, trackHeight / 2f, trackHeight / 2f, paint);
-            final int fillColor = paint.getColor();
-            // контур выключенного трека и ползунок: серый -> белый
+            if (alpha > 0) {
+                canvasToDraw.drawRoundRect(rectF, trackHeight / 2f, trackHeight / 2f, paint);
+            }
+            // контур выключенного трека: 2dp windowSubTextFg -> исчезает при включении
             paint.setStyle(Paint.Style.STROKE);
-            final float outline = AndroidUtilities.dpf2(2f) * (1f - colorProgress);
-            if (outline > 0.05f) {
+            final float outlineAlpha = 1f - colorProgress;
+            final float outline = AndroidUtilities.dpf2(2f);
+            if (outlineAlpha > 0.02f) {
                 paint.setStrokeWidth(outline);
-                paint.setColor(0xff8e8e93);
+                paint.setColor(Color.argb(
+                    Math.round(Color.alpha(subTextColor) * outlineAlpha),
+                    Color.red(subTextColor),
+                    Color.green(subTextColor),
+                    Color.blue(subTextColor)
+                ));
                 rectF.inset(outline / 2f, outline / 2f);
                 canvasToDraw.drawRoundRect(rectF, trackHeight / 2f - outline / 2f, trackHeight / 2f - outline / 2f, paint);
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(0xff8e8e93, 0xffffffff, colorProgress));
-            canvasToDraw.drawCircle(tx, ty, thumbRadius, paint);
-            paint.setColor(fillColor);
+            paint.setColor(color);
 
             if (a == 0 && rippleDrawable != null) {
                 rippleDrawable.setBounds(tx - AndroidUtilities.dp(18), ty - AndroidUtilities.dp(18), tx + AndroidUtilities.dp(18), ty + AndroidUtilities.dp(18));
@@ -492,24 +513,8 @@ public class Switch extends View {
                 colorProgress = progress;
             }
 
-            color1 = Theme.getColor(thumbColorKey, resourcesProvider);
-            color2 = processColor(Theme.getColor(thumbCheckedColorKey, resourcesProvider));
-            r1 = Color.red(color1);
-            r2 = Color.red(color2);
-            g1 = Color.green(color1);
-            g2 = Color.green(color2);
-            b1 = Color.blue(color1);
-            b2 = Color.blue(color2);
-            a1 = Color.alpha(color1);
-            a2 = Color.alpha(color2);
-
-            red = (int) (r1 + (r2 - r1) * colorProgress);
-            green = (int) (g1 + (g2 - g1) * colorProgress);
-            blue = (int) (b1 + (b2 - b1) * colorProgress);
-            alpha = (int) (a1 + (a2 - a1) * colorProgress);
-            paint.setColor(((alpha & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff));
-
-            canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dp(8), paint);
+            paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(subTextColor, thumbOnColor, colorProgress));
+            canvasToDraw.drawCircle(tx, ty, thumbRadius, paint);
 
             if (a == 0) {
                 if (iconDrawable != null) {

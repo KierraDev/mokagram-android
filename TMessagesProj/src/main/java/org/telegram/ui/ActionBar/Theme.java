@@ -1774,14 +1774,14 @@ public class Theme {
 
                 //override default themes
                 if (isHome(themeAccent) && name.equals("Dark Blue") || name.equals("Night")) {
-                    // Mokagram: как на десктопе: чат чёрный без узора, исходящие сплошной синий
+                    // Mokagram: как на десктопе: чат #151515 без узора, исходящие сплошной синий
                     themeAccent.myMessagesAccentColor = 0xff2a64c8;
                     themeAccent.myMessagesGradientAccentColor1 = 0;
                     themeAccent.myMessagesGradientAccentColor2 = 0;
                     themeAccent.myMessagesGradientAccentColor3 = 0;
                     themeAccent.patternIntensity = 0;
                     themeAccent.patternSlug = "";
-                    themeAccent.backgroundOverrideColor = 0xff000000;
+                    themeAccent.backgroundOverrideColor = 0xff151515;
                     themeAccent.backgroundGradientOverrideColor1 = 0;
                     themeAccent.backgroundGradientOverrideColor2 = 0;
                     themeAccent.backgroundGradientOverrideColor3 = 0;
