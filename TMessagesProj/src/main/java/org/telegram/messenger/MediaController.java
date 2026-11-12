@@ -2478,6 +2478,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         cleanupPlayer(notify, stopService, false, false);
     }
 
+    public int getAudioSessionId() { // Mokagram: active audio player session id
+        return audioPlayer != null ? audioPlayer.getAudioSessionId() : 0;
+    }
+
     public void cleanupPlayer(boolean notify, boolean stopService, boolean byVoiceEnd, boolean transferPlayerToPhotoViewer) {
         if (stopService && restoreMusicPlaylistState()) {
             return;
@@ -2525,6 +2529,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
             }
             audioPlayer = null;
+            org.telegram.ui.mokagram.AudioFilterController.release(); // Mokagram: release audio effects
             Theme.unrefAudioVisualizeDrawable(playingMessageObject);
         } else if (videoPlayer != null) {
             currentAspectRatioFrameLayout = null;
@@ -3900,13 +3905,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, messageObject.getId(), 0);
                             final boolean restored = restoreMusicPlaylistState();
                             if (!restored) {
-                                if (!playlist.isEmpty() && (playlist.size() > 1 || !messageObject.isVoice())) {
+                                if (!playlist.isEmpty() && (playlist.size() > 1 || !messageObject.isVoice())
+                                        && (messageObject.isVoice() || org.telegram.messenger.mokagram.MokagramSettings.get("player.autoplay_next", true))) { // Mokagram: autoplay next toggle
                                     playNextMessageWithoutOrder(true);
                                 } else {
                                     cleanupPlayer(true, hasNoNextVoiceOrRoundVideoMessage(), messageObject.isVoice(), false);
                                 }
                             }
-                        } else if (audioPlayer != null && seekToProgressPending != 0 && (playbackState == ExoPlayer.STATE_READY || playbackState == ExoPlayer.STATE_IDLE)) {
+                        } else if (audioPlayer != null && playbackState == ExoPlayer.STATE_READY && !messageObject.isVoice()) {
+                            org.telegram.ui.mokagram.AudioFilterController.attachToSession(audioPlayer.getAudioSessionId()); // Mokagram: attach Equalizer/BassBoost
+                        }
+                        if (audioPlayer != null && seekToProgressPending != 0 && (playbackState == ExoPlayer.STATE_READY || playbackState == ExoPlayer.STATE_IDLE)) {
                             int seekTo = (int) (audioPlayer.getDuration() * seekToProgressPending);
                             audioPlayer.seekTo(seekTo);
                             lastProgress = seekTo;

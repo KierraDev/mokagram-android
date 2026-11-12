@@ -1325,6 +1325,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         return player != null;
     }
 
+    public int getAudioSessionId() { // Mokagram: expose ExoPlayer audio session id for Equalizer/BassBoost
+        return player != null ? player.getAudioSessionId() : 0;
+    }
+
     public void releasePlayer(boolean async) {
         activePlayers.remove(playerId);
         if (player != null) {

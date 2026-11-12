@@ -331,6 +331,26 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             presentFragment(new RegexFiltersActivity());
         } else if ("passcode.fake_manage".equals(key)) {
             presentFragment(new FakePasscodeActivity());
+        } else if ("player.eq_ui".equals(key)) {
+            AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> listView.adapter.update(true));
+        } else if ("soundcloud.account".equals(key)) {
+            if (org.telegram.messenger.mokagram.SoundCloudClient.isSignedIn()) {
+                Context ctx = getParentActivity();
+                if (ctx != null) {
+                    new AlertDialog.Builder(ctx, resourceProvider)
+                        .setTitle(MokaUi.str(ctx, "MokaSoundCloudLogin"))
+                        .setMessage(MokaUi.str(ctx, "MokaSoundCloudConnected") + ": " + org.telegram.messenger.mokagram.SoundCloudClient.getUsername())
+                        .setNeutralButton(MokaUi.str(ctx, "MokaSoundCloudLogout"), (d, w) -> {
+                            org.telegram.messenger.mokagram.SoundCloudClient.clearSession();
+                            android.webkit.CookieManager.getInstance().removeAllCookies(null);
+                            listView.adapter.update(true);
+                        })
+                        .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                        .show();
+                }
+            } else {
+                presentFragment(new SoundCloudLoginActivity(() -> listView.adapter.update(true)));
+            }
         } else if ("update.check".equals(key)) {
             org.telegram.messenger.mokagram.MokagramUpdater.check(this);
         } else if ("system.export_mokaset".equals(key)) {
@@ -356,6 +376,9 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         builder.setItems(labels, (d, which) -> {
             MokagramSettings.setInt(entry.key, which);
             org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
+            if ("player.audio_filter".equals(entry.key)) {
+                AudioFilterController.onSettingChanged();
+            }
             if ("look.app_icon".equals(entry.key)) {
                 org.telegram.ui.LauncherIconController.LauncherIcon[] icons =
                     org.telegram.ui.LauncherIconController.LauncherIcon.values();

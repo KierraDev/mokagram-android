@@ -560,6 +560,26 @@ public final class MokagramSettingsRegistry {
             .actionVal("MokaOpen")));
 
         // --- MUSIC (Stage 5) ---
+        list.add(new Entry(new Builder("player.audio_filter", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaAudioFilter")
+            .desc("MokaAudioFilterDesc")
+            .alt("🎙", 0xffbf5af2)
+            .choiceVal(0, "MokaAudioFilterNone", "MokaAudioFilterBass", "MokaAudioFilterHall", "MokaAudioFilterRoom", "MokaAudioFilterEcho", "MokaAudioFilterUnderwater", "MokaAudioFilterPhone")));
+        list.add(new Entry(new Builder("player.eq_ui", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaMusicEqTitle")
+            .desc("MokaMusicEqDesc")
+            .alt("🎚", 0xffbf5af2)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("player.bass_boost", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaMusicBassBoost")
+            .intVal(0, 0, 1000).hidden()));
+        list.add(new Entry(new Builder("player.eq_bands", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaMusicEqTitle")
+            .stringVal("").hidden()));
+        list.add(new Entry(new Builder("player.autoplay_next", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicAutoplay")
+            .desc("MokaMusicAutoplayDesc")
+            .alt("⏭", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.cover_colors", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicCoverColors")
+            .desc("MokaMusicCoverColorsDesc")
+            .alt("🎨", 0xffbf5af2)
+            .boolVal(true)));
         list.add(new Entry(new Builder("player.motion_covers", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicMotionCovers")
             .desc("MokaMusicMotionCoversDesc")
             .alt("🎞", 0xffbf5af2)
@@ -570,6 +590,10 @@ public final class MokagramSettingsRegistry {
             .alt("🎵", 0xffbf5af2)
             .boolVal(true)
             .pendingAndroid()));
+        list.add(new Entry(new Builder("soundcloud.account", CAT_MUSIC, "music_soundcloud", "MokaSecSoundCloud", "MokaSoundCloudLogin")
+            .desc("MokaSoundCloudLoginDesc")
+            .alt("☁️", 0xffff9f0a)
+            .actionVal("MokaOpen")));
 
         // --- TOOLS (Stage 3) ---
         list.add(new Entry(new Builder("inline.enabled", CAT_TOOLS, "tools_inline", "MokaSecTools", "MokaToolsInline")
