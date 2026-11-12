@@ -161,7 +161,7 @@ public final class MokagramSettingsRegistry {
         cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, true));
         cats.add(new CategoryMeta(CAT_HISTORY, "MokaCatHistory", "🗑", 0xffff453a, true));
         cats.add(new CategoryMeta(CAT_CHATS, "MokaCatChats", "💬", 0xff0a84ff, true));
-        cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, false));
+        cats.add(new CategoryMeta(CAT_MUSIC, "MokaCatMusic", "🎵", 0xffbf5af2, true));
         cats.add(new CategoryMeta(CAT_SYSTEM, "MokaCatSystem", "⚙️", 0xff8e8e93, true));
         cats.add(new CategoryMeta(CAT_TOOLS, "MokaCatTools", "🔧", 0xff64d2ff, true));
         cats.add(new CategoryMeta(CAT_COMMANDS, "MokaCatCommands", "⌨️", 0xff5e5ce6, true));
@@ -560,6 +560,38 @@ public final class MokagramSettingsRegistry {
             .actionVal("MokaOpen")));
 
         // --- MUSIC (Stage 5) ---
+        list.add(new Entry(new Builder("player.open_hub", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaOpenMusicHub")
+            .desc("MokaOpenMusicHubDesc")
+            .alt("🎧", 0xffbf5af2)
+            .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("player.vinyl", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicVinyl")
+            .desc("MokaMusicVinylDesc")
+            .alt("💿", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.expressive_seek", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicExpressiveSeek")
+            .desc("MokaMusicExpressiveSeekDesc")
+            .alt("📈", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.dynamic_background", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicDynamicBg")
+            .desc("MokaMusicDynamicBgDesc")
+            .alt("🔵", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.cover_colors", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicCoverColors")
+            .desc("MokaMusicCoverColorsDesc")
+            .alt("🎨", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.motion_covers", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicMotionCovers")
+            .desc("MokaMusicMotionCoversDesc")
+            .alt("🎞", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("lyrics.enabled", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicLyrics")
+            .desc("MokaMusicLyricsDesc")
+            .alt("🎵", 0xffbf5af2)
+            .boolVal(true)));
+        list.add(new Entry(new Builder("player.autoplay_next", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicAutoplay")
+            .desc("MokaMusicAutoplayDesc")
+            .alt("⏭", 0xffbf5af2)
+            .boolVal(true)));
         list.add(new Entry(new Builder("player.audio_filter", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaAudioFilter")
             .desc("MokaAudioFilterDesc")
             .alt("🎙", 0xffbf5af2)
@@ -572,24 +604,6 @@ public final class MokagramSettingsRegistry {
             .intVal(0, 0, 1000).hidden()));
         list.add(new Entry(new Builder("player.eq_bands", CAT_MUSIC, "music_audio", "MokaSecMusicAudio", "MokaMusicEqTitle")
             .stringVal("").hidden()));
-        list.add(new Entry(new Builder("player.autoplay_next", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicAutoplay")
-            .desc("MokaMusicAutoplayDesc")
-            .alt("⏭", 0xffbf5af2)
-            .boolVal(true)));
-        list.add(new Entry(new Builder("player.cover_colors", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicCoverColors")
-            .desc("MokaMusicCoverColorsDesc")
-            .alt("🎨", 0xffbf5af2)
-            .boolVal(true)));
-        list.add(new Entry(new Builder("player.motion_covers", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicMotionCovers")
-            .desc("MokaMusicMotionCoversDesc")
-            .alt("🎞", 0xffbf5af2)
-            .boolVal(true)
-            .pendingAndroid()));
-        list.add(new Entry(new Builder("lyrics.enabled", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicLyrics")
-            .desc("MokaMusicLyricsDesc")
-            .alt("🎵", 0xffbf5af2)
-            .boolVal(true)
-            .pendingAndroid()));
         list.add(new Entry(new Builder("soundcloud.account", CAT_MUSIC, "music_soundcloud", "MokaSecSoundCloud", "MokaSoundCloudLogin")
             .desc("MokaSoundCloudLoginDesc")
             .alt("☁️", 0xffff9f0a)

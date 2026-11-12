@@ -909,4 +909,21 @@
     <string name="MokaSoundCloudConnected">SoundCloud подключён</string>
     <string name="MokaSoundCloudTokenTitle">Вставить OAuth-токен</string>
     <string name="MokaSoundCloudTokenHint">oauth_token SoundCloud...</string>
+    <string name="MokaOpenMusicHub">Открыть Музыкальный хаб</string>
+    <string name="MokaOpenMusicHubDesc">Полноэкранный плеер с винилом, синхронизированным текстом, очередью и SoundCloud.</string>
+    <string name="MokaMusicHubTitle">Музыкальный хаб</string>
+    <string name="MokaMusicTabPlayer">Плеер</string>
+    <string name="MokaMusicTabLyrics">Текст</string>
+    <string name="MokaMusicTabQueue">Очередь</string>
+    <string name="MokaMusicNothingPlaying">Ничего не воспроизводится</string>
+    <string name="MokaMusicLyricsLoading">Поиск текста песни...</string>
+    <string name="MokaMusicLyricsEmpty">Текст для этого трека не найден.</string>
+    <string name="MokaMusicQueueEmpty">Очередь воспроизведения пуста.</string>
+    <string name="MokaSoundCloudSearchHint">Поиск треков SoundCloud...</string>
+    <string name="MokaMusicVinyl">Вращающийся винил</string>
+    <string name="MokaMusicVinylDesc">Показывает обложку внутри крутящейся виниловой пластинки.</string>
+    <string name="MokaMusicExpressiveSeek">Волнистая полоса прогресса</string>
+    <string name="MokaMusicExpressiveSeekDesc">Анимированная синусоида на полосе воспроизведения во время игры трека.</string>
+    <string name="MokaMusicDynamicBg">Динамичный фон плеера</string>
+    <string name="MokaMusicDynamicBgDesc">Плавный градиент фона за элементами управления плеера.</string>
 </resources>

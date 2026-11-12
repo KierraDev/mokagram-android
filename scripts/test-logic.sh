@@ -18,6 +18,7 @@ javac -d "$classes" \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/ScamGuard.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/AvatarShapes.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/FancyFontTransform.java \
+  TMessagesProj/src/main/java/org/telegram/messenger/mokagram/LrcParser.java \
   tests/GhostPolicyTest.java \
   tests/StreamerPolicyTest.java \
   tests/MetadataStripperTest.java \
@@ -29,7 +30,8 @@ javac -d "$classes" \
   tests/RegexMessageFilterTest.java \
   tests/ScamGuardTest.java \
   tests/AvatarShapesTest.java \
-  tests/FancyFontTransformTest.java
+  tests/FancyFontTransformTest.java \
+  tests/LrcParserTest.java
 java -cp "$classes" GhostPolicyTest
 java -cp "$classes" StreamerPolicyTest
 java -cp "$classes" MetadataStripperTest
@@ -42,3 +44,4 @@ java -cp "$classes" RegexMessageFilterTest
 java -cp "$classes" ScamGuardTest
 java -cp "$classes" AvatarShapesTest
 java -cp "$classes" FancyFontTransformTest
+java -cp "$classes" LrcParserTest

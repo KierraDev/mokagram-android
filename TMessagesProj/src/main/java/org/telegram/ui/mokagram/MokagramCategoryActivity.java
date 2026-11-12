@@ -331,6 +331,8 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             presentFragment(new RegexFiltersActivity());
         } else if ("passcode.fake_manage".equals(key)) {
             presentFragment(new FakePasscodeActivity());
+        } else if ("player.open_hub".equals(key)) {
+            presentFragment(new MokagramPlayerActivity());
         } else if ("player.eq_ui".equals(key)) {
             AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> listView.adapter.update(true));
         } else if ("soundcloud.account".equals(key)) {

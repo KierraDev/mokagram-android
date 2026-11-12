@@ -2908,6 +2908,18 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             o.dismiss();
             onSubItemClick(7);
         });
+        o.addGap(); // Mokagram: Music Hub and Equalizer entries
+        o.add(R.drawable.bot_music, org.telegram.ui.mokagram.MokaUi.str(getContext(), "MokaOpenMusicHub"), () -> {
+            o.dismiss();
+            dismiss();
+            if (parentActivity != null) {
+                parentActivity.presentFragment(new org.telegram.ui.mokagram.MokagramPlayerActivity(), false, false);
+            }
+        });
+        o.add(R.drawable.msg_settings, org.telegram.ui.mokagram.MokaUi.str(getContext(), "MokaMusicEqTitle"), () -> {
+            o.dismiss();
+            org.telegram.ui.mokagram.AudioFilterController.showEqualizerDialog(getContext(), resourcesProvider, null);
+        });
         o.setTranslationY(dp(64));
         o.show();
     }
