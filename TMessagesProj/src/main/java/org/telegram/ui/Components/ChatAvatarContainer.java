@@ -1247,6 +1247,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else {
                 newSubtitle = "";
             }
+            if (!parentFragment.isThreadChat() && parentFragment.getDialogId() != 0) { // Mokagram: local tag in chat subtitle
+                String mokaTag = org.telegram.messenger.mokagram.MokaNotesStore.getTag(parentFragment.getDialogId());
+                if (!mokaTag.isEmpty()) {
+                    newSubtitle = TextUtils.isEmpty(newSubtitle) ? mokaTag : (mokaTag + " \u00b7 " + newSubtitle);
+                }
+            }
         } else {
             if (parentFragment.isThreadChat()) {
                 if (titleTextView.getTag() != null) {

@@ -607,6 +607,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
     private final static int mokagram_peek = 9010; // Mokagram: peek.last_seen
+    private final static int mokagram_note = 9011; // Mokagram: local tag & note
 
     private Rect rect = new Rect();
 
@@ -661,6 +662,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoEndRowEmpty;
     private int phoneRow;
     private int noteRow;
+    private int mokagramNoteRow; // Mokagram: local note & tag
     private int locationRow;
     private int userInfoRow;
     private int channelInfoRow;
@@ -2633,6 +2635,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (target != null) {
                         org.telegram.messenger.mokagram.PeekController.start(currentAccount, target);
                     }
+                } else if (id == mokagram_note) { // Mokagram: local tag & note
+                    org.telegram.ui.mokagram.MokaNoteEditorSheet.show(ProfileActivity.this, getDialogId(), () -> {
+                        updateRowsIds();
+                        if (listAdapter != null) {
+                            listAdapter.notifyDataSetChanged();
+                        }
+                    });
                 } else if (id == delete_topic) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
                     builder.setTitle(LocaleController.getPluralString("DeleteTopics", 1));
@@ -4701,6 +4710,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else if (position == noteRow) {
                 editNotes(view, position);
+            } else if (position == mokagramNoteRow) { // Mokagram: local tag & note
+                org.telegram.ui.mokagram.MokaNoteEditorSheet.show(ProfileActivity.this, getDialogId(), () -> {
+                    updateRowsIds();
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
+                });
             } else {
                 processOnClickOrPress(position, view, x, y);
             }
@@ -10599,6 +10615,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoEndRowEmpty = -1;
         phoneRow = -1;
         noteRow = -1;
+        mokagramNoteRow = -1;
         userInfoRow = -1;
         locationRow = -1;
         channelInfoRow = -1;
@@ -10800,6 +10817,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (user != null && !isBot) {
                     idRow = rowCount++; // Mokagram: ID и дата регистрации
                 }
+                if (user != null && !myProfile && !isTopic && org.telegram.messenger.mokagram.MokaNotesStore.hasAny(getDialogId())) {
+                    mokagramNoteRow = rowCount++; // Mokagram: локальная заметка
+                }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
                         birthdayRow = rowCount++;
@@ -10958,6 +10978,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (ChatObject.isPublic(currentChat)) {
                     usernameRow = rowCount++;
                 }
+            }
+            if (!isTopic && org.telegram.messenger.mokagram.MokaNotesStore.hasAny(getDialogId())) { // Mokagram: локальная заметка чата
+                if (emptyRow < 0 && emptyRow2 < 0) {
+                    if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                        emptyRow2 = rowCount++;
+                    } else {
+                        emptyRow = rowCount++;
+                    }
+                }
+                mokagramNoteRow = rowCount++;
             }
             if (emptyRow < 0 && emptyRow2 < 0) {
                 if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
@@ -12441,6 +12471,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (userId != 0 && !isBot && !myProfile) {
             otherItem.addSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportBot)).setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
         }
+        if (!myProfile && !isTopic && getDialogId() != 0) { // Mokagram: local tag & note
+            otherItem.addSubItem(mokagram_note, R.drawable.msg_edit, LocaleController.getString(R.string.MokaNoteMenu));
+        }
 
         if (selfUser && !myProfile) {
             otherItem.addSubItem(logout, R.drawable.msg_leave, LocaleController.getString(R.string.LogOut));
@@ -13627,6 +13660,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             text = org.telegram.messenger.mokagram.StreamerMode.maskSelfIfActive(currentAccount, userId, org.telegram.messenger.mokagram.StreamerPolicy.Field.PHONE, text);
                         }
                         detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
+                    } else if (position == mokagramNoteRow) { // Mokagram: local tag & note
+                        org.telegram.messenger.mokagram.MokaNotesStore.Entry entry = org.telegram.messenger.mokagram.MokaNotesStore.get(getDialogId());
+                        StringBuilder text = new StringBuilder();
+                        if (!entry.tag.isEmpty()) {
+                            text.append("[").append(entry.tag).append("]");
+                        }
+                        if (!entry.note.isEmpty()) {
+                            if (text.length() > 0) {
+                                text.append("\n");
+                            }
+                            text.append(entry.note);
+                        }
+                        detailCell.setTextAndValue(
+                                text.toString(),
+                                LocaleController.getString(R.string.MokaNoteRowTitle),
+                                LocaleController.getString(R.string.MokaNoteRowSub),
+                                false);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;
@@ -14458,7 +14508,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
-            } else if (position == noteRow) {
+            } else if (position == noteRow || position == mokagramNoteRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE_2;
             } else if (position == userInfoRow || position == channelInfoRow || position == bioRow) {
                 return VIEW_TYPE_ABOUT_LINK;
@@ -15856,6 +15906,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoEndRowEmpty, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
+            put(++pointer, mokagramNoteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);
             put(++pointer, userInfoRow, sparseIntArray);
             put(++pointer, channelInfoRow, sparseIntArray);

@@ -11887,4 +11887,11 @@
     <string name="MokaCopyBotButtonDesc">Long-pressing an inline bot button copies its callback_data, URL or switch query.</string>
     <string name="MokaCopyWithAuthor">Copy with author</string>
     <string name="MokaBotButtonCopied">Button payload copied</string>
+    <string name="MokaNoteMenu">Local tag and note</string>
+    <string name="MokaNoteRowTitle">Local note</string>
+    <string name="MokaNoteRowSub">Stored on this device only</string>
+    <string name="MokaNoteTagHint">Short tag in chat list (up to 24 chars)</string>
+    <string name="MokaNoteTextHint">Private note visible only to you</string>
+    <string name="MokaNoteSaved">Local note saved</string>
+    <string name="MokaNoteCleared">Local note cleared</string>
 </resources>

@@ -519,4 +519,11 @@
     <string name="MokaCopyBotButtonDesc">Долгое нажатие на инлайн-кнопку бота копирует callback_data, ссылку или запрос.</string>
     <string name="MokaCopyWithAuthor">Копировать с автором</string>
     <string name="MokaBotButtonCopied">Данные кнопки скопированы</string>
+    <string name="MokaNoteMenu">Тег и заметка (локально)</string>
+    <string name="MokaNoteRowTitle">Заметка (только у вас)</string>
+    <string name="MokaNoteRowSub">Хранится только на этом устройстве</string>
+    <string name="MokaNoteTagHint">Короткий тег в списке чатов (до 24 символов)</string>
+    <string name="MokaNoteTextHint">Личная заметка, видимая только вам</string>
+    <string name="MokaNoteSaved">Заметка сохранена</string>
+    <string name="MokaNoteCleared">Заметка удалена</string>
 </resources>

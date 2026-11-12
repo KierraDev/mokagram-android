@@ -4154,6 +4154,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     canvas.restore();
                     canvas.restore();
                 }
+                if (customDialog == null && !isForumCell() && isDialogCell && currentDialogId != 0 && !LocaleController.isRTL && nameLayout.getLineCount() == 1) { // Mokagram: local tag pill
+                    String mokaTag = org.telegram.messenger.mokagram.MokaNotesStore.getTag(currentDialogId);
+                    if (!mokaTag.isEmpty()) {
+                        float tagLeft = nameLeft + nameLayout.getLineRight(0) + nameAdditionalsForChannelSubscriber + dp(6);
+                        float tagMaxRight = nameLeft + nameWidth + nameAdditionalsForChannelSubscriber - dp(4);
+                        int tagColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
+                        org.telegram.messenger.mokagram.MokaNotesStore.paintTag(canvas, mokaTag, tagLeft, nameTop, tagMaxRight, tagColor);
+                    }
+                }
             }
 
             if (timeLayout != null && currentDialogFolderId == 0) {
