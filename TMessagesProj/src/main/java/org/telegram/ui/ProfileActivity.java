@@ -13704,7 +13704,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (containsDate) {
                         Drawable drawable = ContextCompat.getDrawable(detailCell.getContext(), R.drawable.msg_calendar2);
                         drawable.setColorFilter(new PorterDuffColorFilter(dontApplyPeerColor(getThemedColor(Theme.key_actionBarDefaultIcon), false), PorterDuff.Mode.MULTIPLY));
-                        detailCell.setImage(drawable, "Registration date");
+                        detailCell.setImage(drawable, LocaleController.getString(R.string.MokagramRegistrationDate));
                         detailCell.setImageClickListener(ProfileActivity.this::onTextDetailCellImageClicked);
                     } else if (containsQr) {
                         Drawable drawable = ContextCompat.getDrawable(detailCell.getContext(), R.drawable.header_qr_24);

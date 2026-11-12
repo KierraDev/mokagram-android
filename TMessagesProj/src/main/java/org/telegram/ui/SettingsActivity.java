@@ -186,6 +186,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TextView titleView;
     private TextView subtitleView;
     private TextView versionView;
+    private TextView mokaAttributionView;
     public boolean hasMainTabs;
 
     private View navigationBar;
@@ -498,6 +499,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             openDebugMenu();
         });
 
+        // Mokagram: видимая атрибуция и ссылка по условию MOKAGRAM_NOTICE.md
+        mokaAttributionView = new TextView(context);
+        mokaAttributionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        mokaAttributionView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText4));
+        mokaAttributionView.setPadding(dp(21), dp(4), dp(21), dp(14));
+        mokaAttributionView.setGravity(Gravity.CENTER);
+        mokaAttributionView.setText(getString(R.string.MokagramAttribution));
+        mokaAttributionView.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL));
+        mokaAttributionView.setOnClickListener(v -> Browser.openUrl(getParentActivity(), "https://github.com/ecronxy/mokagram"));
+
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
 
@@ -661,7 +672,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return 0;
         });
 
-        items.add(SettingCell.Factory.of(1000, 0, 0, R.drawable.settings_privacy, "Настройки mokaGram"));
+        items.add(SettingCell.Factory.of(1000, 0, 0, R.drawable.settings_privacy, getString(R.string.MokagramSettingsTitle)));
         items.add(UItem.asShadow(null));
 
         final Set<String> suggestions = getMessagesController().pendingSuggestions;
@@ -782,6 +793,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(UItem.asCustomShadow(versionView));
+        items.add(UItem.asCustomShadow(mokaAttributionView));
     }
 
     private void presentSettingFragment(BaseFragment fragment) {

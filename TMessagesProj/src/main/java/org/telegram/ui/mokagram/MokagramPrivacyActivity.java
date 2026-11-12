@@ -1,3 +1,5 @@
+// This file is part of mokaGram, https://github.com/ecronxy/mokagram-android
+// SPDX-License-Identifier: GPL-3.0-or-later
 package org.telegram.ui.mokagram;
 
 import android.app.TimePickerDialog;
@@ -5,7 +7,6 @@ import android.view.View;
 
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -28,10 +29,10 @@ public final class MokagramPrivacyActivity extends UniversalFragment {
     };
 
     @Override
-    public android.view.View createView(android.content.Context context) {
-        final android.view.View root = super.createView(context);
-        listView.setSections(org.telegram.messenger.AndroidUtilities.dp(16), org.telegram.messenger.AndroidUtilities.dp(22), false);
-        listView.setItemAnimator(null); // иначе при скрытии строк под скруглёнными углами мелькают квадратные
+    public View createView(android.content.Context context) {
+        final View root = super.createView(context);
+        listView.setSections(org.telegram.messenger.AndroidUtilities.dp(MokaUi.OUTER_SIDE_DP), org.telegram.messenger.AndroidUtilities.dp(MokaUi.CARD_RADIUS_DP), false);
+        listView.setItemAnimator(null);
         actionBar.setCastShadows(false);
         return root;
     }
@@ -45,23 +46,21 @@ public final class MokagramPrivacyActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader(LocaleController.getString(R.string.MokagramGhost)));
         addToggle(items, 0);
-        // Функции призрака видны только при включённом призраке
         if (MokagramSettings.get(KEYS[0], false)) {
             for (int i = 1; i < 6; i++) {
                 addToggle(items, i);
             }
         }
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asShadow(LocaleController.getString(R.string.MokagramGhostInfo)));
         items.add(UItem.asHeader(LocaleController.getString(R.string.MokagramSchedule)));
         addToggle(items, 6);
-        // Время и функции расписания видны только при включённом расписании
         if (MokagramSettings.get(KEYS[6], false)) {
-            items.add(UItem.asButton(100, LocaleController.getString(R.string.MokagramScheduleTime), String.format(Locale.US, "%s – %s", time("ghost.schedule_from", 1380), time("ghost.schedule_to", 420))));
+            items.add(UItem.asButton(100, LocaleController.getString(R.string.MokagramScheduleTime), String.format(Locale.US, "%s - %s", time("ghost.schedule_from", 1380), time("ghost.schedule_to", 420))));
             for (int i = 7; i < KEYS.length; i++) {
                 addToggle(items, i);
             }
         }
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asShadow(LocaleController.getString(R.string.MokagramScheduleInfo)));
     }
 
     private void addToggle(ArrayList<UItem> items, int index) {
