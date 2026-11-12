@@ -6689,7 +6689,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isChatNoForwards(TLRPC.Chat chat) {
-        if (chat == null) {
+        if (chat == null || org.telegram.messenger.mokagram.CopyForwardHelper.bypass()) { // Mokagram: chats.bypass_protection
             return false;
         }
         if (chat.migrated_to != null) {
@@ -6714,7 +6714,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
-        if (userFull == null) {
+        if (userFull == null || org.telegram.messenger.mokagram.CopyForwardHelper.bypass()) { // Mokagram: chats.bypass_protection
             return false;
         }
 

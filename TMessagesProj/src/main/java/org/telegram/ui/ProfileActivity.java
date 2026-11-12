@@ -606,6 +606,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int mokagram_peek = 9010; // Mokagram: peek.last_seen
 
     private Rect rect = new Rect();
 
@@ -2627,6 +2628,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     AlertsCreator.showDisableSharingInfo(context, resourcesProvider, () -> toggleNoForwards(true));
                 } else if (id == disable_no_forwards) {
                     toggleNoForwards(false);
+                } else if (id == mokagram_peek) { // Mokagram: peek.last_seen
+                    TLRPC.User target = getMessagesController().getUser(userId);
+                    if (target != null) {
+                        org.telegram.messenger.mokagram.PeekController.start(currentAccount, target);
+                    }
                 } else if (id == delete_topic) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
                     builder.setTitle(LocaleController.getPluralString("DeleteTopics", 1));
@@ -11478,7 +11484,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 isOnline[0] = false;
-                newString2 = LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null);
+                newString2 = org.telegram.messenger.mokagram.PeekController.augment(currentAccount, user, // Mokagram: peek.last_seen
+                        LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null));
                 hiddenStatusButton = user != null && !isOnline[0] && !getUserConfig().isPremium() && user.status != null && (user.status instanceof TLRPC.TL_userStatusRecently || user.status instanceof TLRPC.TL_userStatusLastMonth || user.status instanceof TLRPC.TL_userStatusLastWeek) && user.status.by_me;
                 if (onlineTextView[1] != null && !mediaHeaderVisible) {
                     int key = isOnline[0] && peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
@@ -11532,9 +11539,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 onlineTextView[a].setRightDrawableInside(true);
                 onlineTextView[a].setRightDrawable(a == 1 && hiddenStatusButton ? getShowStatusButton() : null);
                 onlineTextView[a].setRightDrawableOnClick(a == 1 && hiddenStatusButton ? v -> {
-                    MessagePrivateSeenView.showSheet(getContext(), currentAccount, getDialogId(), true, null, () -> {
-                        getMessagesController().reloadUser(getDialogId());
-                    }, resourcesProvider);
+                    if (org.telegram.messenger.mokagram.PeekController.available(currentAccount, user)) { // Mokagram: peek.last_seen
+                        org.telegram.messenger.mokagram.PeekController.start(currentAccount, user);
+                    } else {
+                        MessagePrivateSeenView.showSheet(getContext(), currentAccount, getDialogId(), true, null, () -> {
+                            getMessagesController().reloadUser(getDialogId());
+                        }, resourcesProvider);
+                    }
                 } : null);
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
@@ -12288,6 +12299,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (!isBot && getContactsController().contactsDict.get(userId) != null) {
                     otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
+                }
+                if (org.telegram.messenger.mokagram.PeekController.available(currentAccount, user)) { // Mokagram: peek.last_seen
+                    otherItem.addSubItem(mokagram_peek, R.drawable.msg_seen, LocaleController.getString(R.string.MokaPeekMenu));
                 }
             }
         } else if (chatId != 0) {
@@ -14359,7 +14373,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         setLoadingSpan(null);
                         String urlFinal = getMessagesController().linkPrefix + "/" + usernameRaw;
-                        if (currentChat == null || !currentChat.noforwards) {
+                        if (currentChat == null || !currentChat.noforwards || org.telegram.messenger.mokagram.CopyForwardHelper.bypass()) { // Mokagram: chats.bypass_protection
                             final boolean copied = myProfile // Mokagram: streamer.link copy policy
                                     ? org.telegram.messenger.mokagram.StreamerMode.copyText(getContext(), org.telegram.messenger.mokagram.StreamerPolicy.Field.LINK, urlFinal)
                                     : AndroidUtilities.addToClipboard(urlFinal);

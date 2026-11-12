@@ -483,4 +483,16 @@
     <string name="MokaStreamerCopyNone">Ничего</string>
     <string name="MokaStreamerCopyDots">Точки</string>
     <string name="MokaStreamerCopyBlocked">Режим стримера: копирование отключено</string>
+    <string name="MokaPeekMenu">Узнать точный визит</string>
+    <string name="MokaPeekStarting">Смотрю, когда был в сети...</string>
+    <string name="MokaPeekBusy">Уже смотрю, подождите секунду</string>
+    <string name="MokaPeekHasPremium">С Premium время и так видно</string>
+    <string name="MokaPeekPrivacyLoadFailed">Не получилось загрузить настройки приватности</string>
+    <string name="MokaPeekRestoreFailed">Не удалось вернуть настройку «Последний визит». Проверьте её в Конфиденциальности.</string>
+    <string name="MokaPeekFailed">Не получилось узнать время</string>
+    <string name="MokaPeekLastSeenToday">был(а) сегодня в %1$s</string>
+    <string name="MokaPeekLastSeenYesterday">был(а) вчера в %1$s</string>
+    <string name="MokaPeekLastSeenDateTime">был(а) %1$s в %2$s</string>
+    <string name="MokaCopyForwardStarting">Чат защищён: пересылаю копией...</string>
+    <string name="MokaCopyForwardDone">Переслано копией: %1$d</string>
 </resources>

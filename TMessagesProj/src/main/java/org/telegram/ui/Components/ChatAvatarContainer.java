@@ -1239,7 +1239,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     newStatus = UserObject.getBotStatus(user);
                 } else {
                     isOnline[0] = false;
-                    newStatus = LocaleController.formatUserStatus(currentAccount, user, isOnline, allowShorterStatus ? statusMadeShorter : null);
+                    CharSequence statusSeq = LocaleController.formatUserStatus(currentAccount, user, isOnline, allowShorterStatus ? statusMadeShorter : null);
+                    newStatus = org.telegram.messenger.mokagram.PeekController.augment(currentAccount, user, statusSeq); // Mokagram: peek.last_seen
                     useOnlineColor = isOnline[0];
                 }
                 newSubtitle = newStatus;

@@ -295,8 +295,7 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("privacy.strip_metadata", CAT_PRIVACY, "metadata", "MokaSecMetadata", "MokaStripMetadata")
             .desc("MokaStripMetadataDesc")
             .alt("🖼", 0xff34c759)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
 
         // --- LOOK: Customization & Appearance ---
         list.add(new Entry(new Builder("look.round_bubbles", CAT_LOOK, "look_chat", "MokaSecLookChat", "MokaLookBubbleRadius")
@@ -319,13 +318,11 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("chats.bypass_protection", CAT_CHATS, "chats_protect", "MokaSecBypassProtect", "MokaBypassProtection")
             .desc("MokaBypassProtectionDesc")
             .alt("🔓", 0xff0a84ff)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
         list.add(new Entry(new Builder("filters.hide_blocked", CAT_CHATS, "blocked", "MokaSecBlocked", "MokaHideBlocked")
             .desc("MokaHideBlockedDesc")
             .alt("🚫", 0xff0a84ff)
-            .boolVal(false)
-            .pendingAndroid()));
+            .boolVal(false)));
         list.add(new Entry(new Builder("adblock.hideSponsored", CAT_CHATS, "adblock", "MokaSecAdblock", "MokaHideSponsored")
             .desc("MokaHideSponsoredDesc")
             .alt("⛔️", 0xff0a84ff)

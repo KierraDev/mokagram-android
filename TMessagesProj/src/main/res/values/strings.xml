@@ -11851,4 +11851,16 @@
     <string name="MokaStreamerCopyNone">Nothing</string>
     <string name="MokaStreamerCopyDots">Dots mask</string>
     <string name="MokaStreamerCopyBlocked">Streamer Mode: copying is disabled</string>
+    <string name="MokaPeekMenu">Peek last seen</string>
+    <string name="MokaPeekStarting">Peeking exact last seen time...</string>
+    <string name="MokaPeekBusy">Already checking, please wait a second</string>
+    <string name="MokaPeekHasPremium">Exact time is already visible with Premium</string>
+    <string name="MokaPeekPrivacyLoadFailed">Could not load privacy settings</string>
+    <string name="MokaPeekRestoreFailed">Could not restore Last Seen privacy rule. Check Privacy settings.</string>
+    <string name="MokaPeekFailed">Could not determine exact time</string>
+    <string name="MokaPeekLastSeenToday">last seen today at %1$s</string>
+    <string name="MokaPeekLastSeenYesterday">last seen yesterday at %1$s</string>
+    <string name="MokaPeekLastSeenDateTime">last seen %1$s at %2$s</string>
+    <string name="MokaCopyForwardStarting">Protected chat: re-uploading copy...</string>
+    <string name="MokaCopyForwardDone">Copied and sent: %1$d</string>
 </resources>

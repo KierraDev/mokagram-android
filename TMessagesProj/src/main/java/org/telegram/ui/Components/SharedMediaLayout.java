@@ -3923,7 +3923,7 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
             for (Integer id1 : ids) {
                 if (id1 > 0) {
                     MessageObject msg = selectedFiles[a].get(id1);
-                    if (msg != null && msg.messageOwner != null && msg.messageOwner.noforwards) {
+                    if (org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(msg)) { // Mokagram: chats.bypass_protection
                         hasNoforwardsMessage = true;
                         break;
                     }

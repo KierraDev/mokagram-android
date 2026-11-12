@@ -2246,6 +2246,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        if (!DialogObject.isEncryptedDialog(peer) // Mokagram: chats.bypass_protection copy-forward
+                && org.telegram.messenger.mokagram.CopyForwardHelper.needsCopy(currentAccount, messages)) {
+            org.telegram.messenger.mokagram.CopyForwardHelper.copyForward(
+                    currentAccount, messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg);
+            return 0;
+        }
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -9433,6 +9439,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (!hasExt) {
                 extension = null;
             }
+        }
+        final String strippedPath = org.telegram.messenger.mokagram.MetadataStripper.stripFileIfNeeded(path); // Mokagram: privacy.strip_metadata
+        if (strippedPath != null && !strippedPath.equals(path)) {
+            path = strippedPath;
         }
         final File f = new File(path);
         if (!f.exists() || f.length() == 0) {

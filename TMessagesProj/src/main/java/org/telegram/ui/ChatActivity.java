@@ -1687,6 +1687,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int search = 40;
     private final static int mokagram_read_exception = 9001;
     private final static int mokagram_read_now = 9002;
+    private final static int mokagram_peek = 9003; // Mokagram: peek.last_seen
 
     private final static int topic_close = 60;
     private final static int open_forum = 61;
@@ -3539,7 +3540,7 @@ public class ChatActivity extends BaseFragment implements
             }
             final boolean noforwards = (
                 chatActivity != null && chatActivity.isPeerNoForwards() ||
-                selectedView != null && selectedView.getMessageObject() != null && selectedView.getMessageObject().messageOwner != null && selectedView.getMessageObject().messageOwner.noforwards
+                selectedView != null && org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(selectedView.getMessageObject()) // Mokagram: chats.bypass_protection
             );
             return !isFactCheck && (
                 chatActivity != null && chatActivity.getCurrentEncryptedChat() == null &&
@@ -3562,7 +3563,7 @@ public class ChatActivity extends BaseFragment implements
             }
             return chatActivity == null || !(
                 !DialogObject.isEncryptedDialog(chatActivity.getDialogId()) && chatActivity.isPeerNoForwards() ||
-                selectedView != null && selectedView.getMessageObject() != null && (selectedView.getMessageObject().messageOwner != null && selectedView.getMessageObject().messageOwner.noforwards)
+                selectedView != null && org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(selectedView.getMessageObject()) // Mokagram: chats.bypass_protection
             );
         }
 
@@ -4017,6 +4018,10 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == mokagram_read_exception) {
                     boolean on = org.telegram.messenger.mokagram.MokagramSettings.toggleReadException(dialog_id);
                     BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.ic_ban, LocaleController.getString(on ? R.string.MokagramReadExceptionAdded : R.string.MokagramReadExceptionRemoved)).show();
+                } else if (id == mokagram_peek) { // Mokagram: peek.last_seen
+                    if (currentUser != null) {
+                        org.telegram.messenger.mokagram.PeekController.start(currentAccount, currentUser);
+                    }
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4478,6 +4483,9 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.lazilyAddSubItem(mokagram_read_now, R.drawable.msg_markread, LocaleController.getString(R.string.MokagramReadNow));
                 headerItem.lazilyAddSubItem(mokagram_read_exception, R.drawable.msg_seen, LocaleController.getString(
                         org.telegram.messenger.mokagram.MokagramSettings.isReadException(dialog_id) ? R.string.MokagramReadExceptionOff : R.string.MokagramReadExceptionOn));
+            }
+            if (currentUser != null && org.telegram.messenger.mokagram.PeekController.available(currentAccount, currentUser)) { // Mokagram: peek.last_seen
+                headerItem.lazilyAddSubItem(mokagram_peek, R.drawable.msg_seen, LocaleController.getString(R.string.MokaPeekMenu));
             }
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
@@ -12276,7 +12284,7 @@ public class ChatActivity extends BaseFragment implements
             for (int i = 0; i < selectedMessagesIds.length; ++i) {
                 for (int j = 0; j < selectedMessagesIds[i].size(); ++j) {
                     MessageObject msg = selectedMessagesIds[i].valueAt(j);
-                    if (msg != null && msg.messageOwner != null && msg.messageOwner.noforwards) {
+                    if (org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(msg)) { // Mokagram: chats.bypass_protection
                         return true;
                     }
                 }
@@ -13452,7 +13460,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void showTextSelectionHint(MessageObject messageObject) {
-        if (getParentActivity() == null || getMessagesController().isPeerNoForwards(messageObject.getDialogId()) || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
+        if (getParentActivity() == null || getMessagesController().isPeerNoForwards(messageObject.getDialogId()) || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(messageObject)) { // Mokagram: chats.bypass_protection
             return;
         }
         CharSequence text;
@@ -19359,7 +19367,7 @@ public class ChatActivity extends BaseFragment implements
             if (selectedMessagesIds[index].indexOfKey(messageObject.getId()) >= 0) {
                 selectedMessagesIds[index].remove(messageObject.getId());
                 if (!isReport()) {
-                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
+                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(messageObject)) { // Mokagram: chats.bypass_protection
                         selectedMessagesCanCopyIds[index].remove(messageObject.getId());
                     }
                     if (!messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
@@ -19396,7 +19404,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 selectedMessagesIds[index].put(messageObject.getId(), messageObject);
                 if (!isReport()) {
-                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
+                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(messageObject)) { // Mokagram: chats.bypass_protection
                         selectedMessagesCanCopyIds[index].put(messageObject.getId(), messageObject);
                     }
                     if (!messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
@@ -20842,6 +20850,15 @@ public class ChatActivity extends BaseFragment implements
             postponedScrollToLastMessageQueryIndex = 0;
         }
         ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
+        if (org.telegram.messenger.mokagram.BlockedFilter.isEnabled() && messArr != null && !messArr.isEmpty()) { // Mokagram: filters.hide_blocked
+            ArrayList<MessageObject> filtered = new ArrayList<>(messArr.size());
+            for (MessageObject msg : messArr) {
+                if (!org.telegram.messenger.mokagram.BlockedFilter.shouldHide(currentAccount, msg, dialog_id)) {
+                    filtered.add(msg);
+                }
+            }
+            messArr = filtered;
+        }
 
         boolean universalNotify = false;
         HashMap<Integer, MessageObject> oldMessages = null;
@@ -25618,6 +25635,18 @@ public class ChatActivity extends BaseFragment implements
         processNewMessages(arr, true);
     }
     private void processNewMessages(ArrayList<MessageObject> arr, final boolean animatedFromBottom) {
+        if (org.telegram.messenger.mokagram.BlockedFilter.isEnabled() && arr != null && !arr.isEmpty()) { // Mokagram: filters.hide_blocked
+            ArrayList<MessageObject> filtered = new ArrayList<>(arr.size());
+            for (MessageObject msg : arr) {
+                if (!org.telegram.messenger.mokagram.BlockedFilter.shouldHide(currentAccount, msg, dialog_id)) {
+                    filtered.add(msg);
+                }
+            }
+            if (filtered.isEmpty()) {
+                return;
+            }
+            arr = filtered;
+        }
         FileLog.d("processNewMessages " + arr.size() + " messages");
 
         final boolean isBot = UserObject.isBot(currentUser);
@@ -31158,7 +31187,7 @@ public class ChatActivity extends BaseFragment implements
             allowPin = false;
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
-        boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+        boolean noforwards = isPeerNoForwards() || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(message) || getDialogId() == UserObject.VERIFY; // Mokagram: chats.bypass_protection
         boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
@@ -32505,7 +32534,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
 
-                boolean showNoForwards = (isPeerNoForwards() || message.messageOwner.noforwards && currentUser != null && currentUser.bot) && message.messageOwner.action == null && message.isSent() && !message.isEditing() && chatMode != MODE_SCHEDULED && chatMode != MODE_SAVED && getDialogId() != UserObject.VERIFY;
+                boolean showNoForwards = (isPeerNoForwards() || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(message) && currentUser != null && currentUser.bot) && message.messageOwner.action == null && message.isSent() && !message.isEditing() && chatMode != MODE_SCHEDULED && chatMode != MODE_SAVED && getDialogId() != UserObject.VERIFY; // Mokagram: chats.bypass_protection
                 scrimPopupContainerLayout.addView(popupLayout, LayoutHelper.createLinearRelatively(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, isReactionsAvailable ? 16 : 0, 0, isReactionsAvailable ? 36 : 0, 0));
                 scrimPopupContainerLayout.setPopupWindowLayout(popupLayout);
                 if (showNoForwards) {
@@ -36493,7 +36522,7 @@ public class ChatActivity extends BaseFragment implements
                     builder.setTitleMultipleLines(true);
                 }
                 final int finalTimestamp = timestamp;
-                boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
+                boolean noforwards = isPeerNoForwards() || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(messageObject); // Mokagram: chats.bypass_protection
                 builder.setItems(noforwards ? new CharSequence[] {LocaleController.getString(R.string.Open)} : new CharSequence[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)}, (dialog, which) -> {
                     if (which == 0) {
                         if (str.startsWith("video?")) {
@@ -36866,7 +36895,7 @@ public class ChatActivity extends BaseFragment implements
         if (url == null || getParentActivity() == null) {
             return;
         }
-        boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
+        boolean noforwards = isPeerNoForwards() || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(messageObject); // Mokagram: chats.bypass_protection
         if (url instanceof URLSpanMono) {
             if (!noforwards || getDialogId() == UserObject.VERIFY) {
                 ((URLSpanMono) url).copyToClipboard();
@@ -46134,7 +46163,7 @@ public class ChatActivity extends BaseFragment implements
             allowPin = false;
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
-        boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+        boolean noforwards = isPeerNoForwards() || org.telegram.messenger.mokagram.CopyForwardHelper.isMessageNoForwards(message) || getDialogId() == UserObject.VERIFY; // Mokagram: chats.bypass_protection
         boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = !isEphemeral && message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = !isEphemeral && message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
