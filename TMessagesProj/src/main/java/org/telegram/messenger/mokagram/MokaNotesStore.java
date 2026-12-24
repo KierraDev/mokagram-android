@@ -64,6 +64,25 @@ public final class MokaNotesStore {
     private static final Object LOCK = new Object();
     private static final ConcurrentHashMap<Long, Entry> CACHE = new ConcurrentHashMap<>();
     private static volatile boolean loaded = false;
+    private static final Entry EMPTY = new Entry("", "");
+    private static final java.util.concurrent.atomic.AtomicBoolean queued = new java.util.concurrent.atomic.AtomicBoolean();
+
+    // Never open SQLite from a cell draw. Editing still uses the synchronous accessor.
+    public static String tagForDraw(long id) {
+        if (id == 0) return "";
+        if (!loaded) {
+            if (queued.compareAndSet(false, true)) {
+                org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+                    ensureLoaded();
+                    if (!CACHE.isEmpty()) notifyRows();
+                });
+            }
+            return "";
+        }
+        if (CACHE.isEmpty()) return "";
+        Entry entry = CACHE.get(id);
+        return entry == null ? "" : entry.tag;
+    }
     private static DbHelper dbHelper;
 
     private static TextPaint pillTextPaint;
@@ -129,11 +148,11 @@ public final class MokaNotesStore {
 
     public static Entry get(long peerId) {
         if (peerId == 0) {
-            return new Entry("", "");
+            return EMPTY;
         }
         ensureLoaded();
         Entry e = CACHE.get(peerId);
-        return e != null ? e : new Entry("", "");
+        return e != null ? e : EMPTY;
     }
 
     public static String getTag(long peerId) {
@@ -192,6 +211,10 @@ public final class MokaNotesStore {
                 }
             }
         }
+        notifyRows();
+    }
+
+    private static void notifyRows() {
         AndroidUtilities.runOnUIThread(() -> {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.getInstance(a).isClientActivated()) {

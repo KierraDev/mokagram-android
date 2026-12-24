@@ -40,7 +40,7 @@ public final class RegexFilterStore {
             return false;
         }
         if (MokagramSettings.getBool("filters.hide_blocked")) {
-            long senderId = obj.getFromId();
+            long senderId = obj.getFromChatId();
             if (senderId > 0 && MessagesController.getInstance(account).blockePeers.indexOfKey(senderId) >= 0) {
                 return true;
             }
@@ -60,3 +60,4 @@ public final class RegexFilterStore {
         return false;
     }
 }
+

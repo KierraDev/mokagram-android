@@ -16,6 +16,8 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_account;
+import org.telegram.messenger.UserConfig;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -44,13 +46,13 @@ public final class ChatGuards {
             return;
         }
         if (dialogId < 0) {
-            long selfId = MessagesController.getInstance(account).getUserConfig().getClientUserId();
+            long selfId = UserConfig.getInstance(account).getClientUserId();
             for (int i = 0; i < messages.size(); i++) {
                 MessageObject obj = messages.get(i);
                 if (obj != null && obj.messageOwner != null && obj.messageOwner.action instanceof TLRPC.TL_messageActionChatAddUser) {
                     TLRPC.TL_messageActionChatAddUser act = (TLRPC.TL_messageActionChatAddUser) obj.messageOwner.action;
                     if (act.users != null && act.users.contains(selfId)) {
-                        onInvitedToChat(account, -dialogId, obj.getFromId());
+                        onInvitedToChat(account, -dialogId, obj.getFromChatId());
                     }
                 }
             }
@@ -127,7 +129,7 @@ public final class ChatGuards {
                 MASS_ADD_TIMES.removeFirst();
             }
             if (MokagramSettings.getBool("guard.mass_leave")) {
-                mc.deleteParticipantFromChat(chatId, mc.getUser(mc.getUserConfig().getClientUserId()));
+                mc.deleteParticipantFromChat(chatId, mc.getUser(UserConfig.getInstance(account).getClientUserId()));
             }
             if (MASS_ADD_TIMES.size() >= threshold) {
                 MASS_ADD_TIMES.clear();
@@ -200,13 +202,13 @@ public final class ChatGuards {
 
     private static void restrictInvitesToContacts(int account) {
         try {
-            TLRPC.TL_account_setPrivacy req = new TLRPC.TL_account_setPrivacy();
+            TL_account.setPrivacy req = new TL_account.setPrivacy();
             req.key = new TLRPC.TL_inputPrivacyKeyChatInvite();
             req.rules.add(new TLRPC.TL_inputPrivacyValueAllowContacts());
             ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
-                if (err == null && res instanceof TLRPC.TL_account_privacyRules) {
+                if (err == null && res instanceof TL_account.privacyRules) {
                     ContactsController.getInstance(account).setPrivacyRules(
-                        ((TLRPC.TL_account_privacyRules) res).rules,
+                        ((TL_account.privacyRules) res).rules,
                         ContactsController.PRIVACY_RULES_TYPE_INVITE
                     );
                 }

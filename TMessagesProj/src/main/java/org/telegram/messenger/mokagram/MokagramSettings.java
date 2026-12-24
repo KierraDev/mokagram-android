@@ -41,8 +41,15 @@ public final class MokagramSettings {
     private MokagramSettings() {
     }
 
+    private static volatile SharedPreferences cachedPreferences;
+
     private static SharedPreferences preferences() {
-        return ApplicationLoader.applicationContext.getSharedPreferences("mokagram", Context.MODE_PRIVATE);
+        SharedPreferences store = cachedPreferences;
+        if (store == null) {
+            store = ApplicationLoader.applicationContext.getSharedPreferences("mokagram", Context.MODE_PRIVATE);
+            cachedPreferences = store;
+        }
+        return store;
     }
 
     public static void addListener(Listener listener) {
@@ -65,16 +72,34 @@ public final class MokagramSettings {
         return preferences().getBoolean(key, fallback);
     }
 
+    public static boolean getBool(String key, boolean fallback) {
+        return preferences().getBoolean(key, fallback);
+    }
+
     public static boolean getBool(String key) {
         MokagramSettingsRegistry.Entry entry = MokagramSettingsRegistry.find(key);
         boolean def = (entry != null && entry.defaultValue instanceof Boolean) ? (Boolean) entry.defaultValue : false;
         return preferences().getBoolean(key, def);
     }
 
+    public static int getInt(String key, int fallback) {
+        return preferences().getInt(key, fallback);
+    }
+
     public static int getInt(String key) {
         MokagramSettingsRegistry.Entry entry = MokagramSettingsRegistry.find(key);
         int def = (entry != null && entry.defaultValue instanceof Integer) ? (Integer) entry.defaultValue : 0;
         return preferences().getInt(key, def);
+    }
+
+    public static String getString(String key, String fallback) {
+        if ("ghost.schedule_from".equals(key) || "ghost.schedule_to".equals(key) || "ghost.exceptions".equals(key)) {
+            return getString(key);
+        }
+        MokagramSettingsRegistry.Entry entry = MokagramSettingsRegistry.find(key);
+        String def = (entry != null && entry.defaultValue instanceof String) ? (String) entry.defaultValue : fallback;
+        String res = preferences().getString(key, def);
+        return res != null ? res : (fallback != null ? fallback : "");
     }
 
     public static String getString(String key) {
@@ -327,6 +352,9 @@ public final class MokagramSettings {
     }
 
     public static boolean hides(GhostPolicy.Event event) {
+        boolean enabled = get("ghost.enabled", false);
+        boolean useSchedule = get("ghost.schedule", false);
+        if (!enabled && !useSchedule) return false;
         String suffix;
         switch (event) {
             case READ: suffix = "read"; break;
@@ -335,12 +363,15 @@ public final class MokagramSettings {
             case STORY: suffix = "stories"; break;
             default: throw new IllegalArgumentException();
         }
-        Calendar now = Calendar.getInstance();
-        boolean scheduled = get("ghost.schedule", false) && GhostPolicy.insideSchedule(
-                now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE),
-                minute("ghost.schedule_from", 23 * 60), minute("ghost.schedule_to", 7 * 60));
-        return GhostPolicy.hides(get("ghost.enabled", false), get("ghost." + suffix, true),
-                scheduled, get("ghost.sched_" + suffix, event != GhostPolicy.Event.STORY));
+        boolean scheduled = false;
+        if (useSchedule) {
+            Calendar now = Calendar.getInstance();
+            scheduled = GhostPolicy.insideSchedule(
+                    now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE),
+                    minute("ghost.schedule_from", 23 * 60), minute("ghost.schedule_to", 7 * 60));
+        }
+        return GhostPolicy.hides(enabled, enabled && get("ghost." + suffix, true),
+                scheduled, scheduled && get("ghost.sched_" + suffix, event != GhostPolicy.Event.STORY));
     }
 
     public static void sendOffline() {

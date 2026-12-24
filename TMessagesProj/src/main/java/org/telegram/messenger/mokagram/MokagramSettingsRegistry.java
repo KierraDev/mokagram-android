@@ -155,7 +155,7 @@ public final class MokagramSettingsRegistry {
     static {
         List<CategoryMeta> cats = new ArrayList<>();
         cats.add(new CategoryMeta(CAT_IMPORTANT, "MokaCatImportant", "⚠️", 0xffff3b30, true));
-        cats.add(new CategoryMeta(CAT_PLUGINS, "MokaCatPlugins", "🧩", 0xffff9f0a, false));
+        cats.add(new CategoryMeta(CAT_PLUGINS, "MokaCatPlugins", "🧩", 0xffff9f0a, true));
         cats.add(new CategoryMeta(CAT_LOOK, "MokaCatLook", "🎨", 0xffff375f, true));
         cats.add(new CategoryMeta(CAT_PRIVACY, "MokaCatPrivacy", "👻", 0xff34c759, true));
         cats.add(new CategoryMeta(CAT_SECURITY, "MokaCatSecurity", "🛡", 0xff30d158, true));
@@ -366,7 +366,7 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("fx.startup.enabled", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxStartupEnabled")
             .desc("MokaFxStartupEnabledDesc")
             .alt("✨", 0xffff375f)
-            .boolVal(false)));
+            .boolVal(true)));
         list.add(new Entry(new Builder("fx.delete.enabled", CAT_LOOK, "look_effects", "MokaSecEffects", "MokaFxDeleteEnabled")
             .desc("MokaFxDeleteEnabledDesc")
             .alt("💥", 0xffff375f)
@@ -408,6 +408,8 @@ public final class MokagramSettingsRegistry {
             .dependsOn("fx.delete.enabled")));
 
         // --- CHATS: Preset-compatible keys for Stage 2-3 ---
+        list.add(new Entry(new Builder("chats.clawd", CAT_CHATS, "chats_pet", "MokaPetTitle", "MokaPetTitle")
+            .desc("MokaPetDesc").boolVal(false)));
         list.add(new Entry(new Builder("chats.font", CAT_CHATS, "chats_font", "MokaSecFont", "MokaChatsFont")
             .desc("MokaChatsFontDesc")
             .alt("🔤", 0xff0a84ff)
@@ -564,6 +566,9 @@ public final class MokagramSettingsRegistry {
             .desc("MokaOpenMusicHubDesc")
             .alt("🎧", 0xffbf5af2)
             .actionVal("MokaOpen")));
+        list.add(new Entry(new Builder("player.island", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicIsland")
+            .desc("MokaMusicIslandDesc")
+            .boolVal(true)));
         list.add(new Entry(new Builder("player.vinyl", CAT_MUSIC, "music_player", "MokaSecMusic", "MokaMusicVinyl")
             .desc("MokaMusicVinylDesc")
             .alt("💿", 0xffbf5af2)
@@ -663,7 +668,7 @@ public final class MokagramSettingsRegistry {
         list.add(new Entry(new Builder("quote.gradient", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteGradient")
             .desc("MokaQuoteGradientDesc")
             .alt("🌈", 0xff64d2ff)
-            .choiceVal(0, "MokaQuoteBgSolid", "MokaQuoteGradSunset", "MokaQuoteGradOcean", "MokaQuoteGradNight", "MokaQuoteGradViolet", "MokaQuoteGradMint", "MokaQuoteGradGraphite", "MokaQuoteGradLight")));
+            .choiceVal(6, "MokaQuoteBgSolid", "MokaQuoteGradSunset", "MokaQuoteGradOcean", "MokaQuoteGradNight", "MokaQuoteGradViolet", "MokaQuoteGradMint", "MokaQuoteGradGraphite", "MokaQuoteGradLight")));
         list.add(new Entry(new Builder("quote.time", CAT_TOOLS, "tools_quote", "MokaSecQuote", "MokaQuoteTime")
             .desc("MokaQuoteTimeDesc")
             .alt("🕒", 0xff64d2ff)

@@ -44,50 +44,53 @@ public final class MokagramAppearance {
         }
     }
 
+    // Theme.getColor runs for every view. Only chat colors need a preference snapshot.
+    private static volatile BubblePalette palette;
+
+    private static final class BubblePalette {
+        final boolean enabled = MokagramSettings.getBool("bubbles.enabled");
+        final Integer out = enabled ? parseColorSetting("look.bubble_out_bg") : null;
+        final Integer in = enabled ? parseColorSetting("look.bubble_in_bg") : null;
+        final Integer outText = enabled ? parseColorSetting("look.bubble_out_text") : null;
+        final Integer inText = enabled ? parseColorSetting("look.bubble_in_text") : null;
+        final Integer outSelected = out == null ? null : shiftLighter(out, 0.12f);
+        final Integer inSelected = in == null ? null : shiftLighter(in, 0.12f);
+        final Integer outShadow = out == null ? null : shadowColor(out);
+        final Integer inShadow = in == null ? null : shadowColor(in);
+    }
+
+    static {
+        MokagramSettings.addListener(key -> {
+            if ("*".equals(key) || "bubbles.enabled".equals(key)
+                    || (key != null && key.startsWith("look.bubble_"))) {
+                synchronized (MokagramAppearance.class) {
+                    palette = null;
+                }
+            }
+        });
+    }
+
+    private static synchronized BubblePalette loadPalette() {
+        if (palette == null) palette = new BubblePalette();
+        return palette;
+    }
+
     public static Integer overrideChatColor(int key) {
-        if (!MokagramSettings.getBool("bubbles.enabled")) {
-            return null;
-        }
-        if (key == Theme.key_chat_outBubble
-                || key == Theme.key_chat_outBubbleGradient1
-                || key == Theme.key_chat_outBubbleGradient2
-                || key == Theme.key_chat_outBubbleGradient3) {
-            return parseColorSetting("look.bubble_out_bg");
-        }
-        if (key == Theme.key_chat_outBubbleSelected) {
-            Integer base = parseColorSetting("look.bubble_out_bg");
-            return base != null ? shiftLighter(base, 0.12f) : null;
-        }
-        if (key == Theme.key_chat_outBubbleShadow) {
-            Integer base = parseColorSetting("look.bubble_out_bg");
-            return base != null ? shadowColor(base) : null;
-        }
-        if (key == Theme.key_chat_outBubbleShadowSelected) {
-            Integer base = parseColorSetting("look.bubble_out_bg");
-            return base != null ? shadowColor(shiftLighter(base, 0.12f)) : null;
-        }
-        if (key == Theme.key_chat_inBubble) {
-            return parseColorSetting("look.bubble_in_bg");
-        }
-        if (key == Theme.key_chat_inBubbleSelected) {
-            Integer base = parseColorSetting("look.bubble_in_bg");
-            return base != null ? shiftLighter(base, 0.12f) : null;
-        }
-        if (key == Theme.key_chat_inBubbleShadow) {
-            Integer base = parseColorSetting("look.bubble_in_bg");
-            return base != null ? shadowColor(base) : null;
-        }
-        if (key == Theme.key_chat_inBubbleShadowSelected) {
-            Integer base = parseColorSetting("look.bubble_in_bg");
-            return base != null ? shadowColor(shiftLighter(base, 0.12f)) : null;
-        }
-        if (key == Theme.key_chat_messageTextOut) {
-            return parseColorSetting("look.bubble_out_text");
-        }
-        if (key == Theme.key_chat_messageTextIn) {
-            return parseColorSetting("look.bubble_in_text");
-        }
-        return null;
+        boolean outgoing = key == Theme.key_chat_outBubble || key == Theme.key_chat_outBubbleGradient1
+                || key == Theme.key_chat_outBubbleGradient2 || key == Theme.key_chat_outBubbleGradient3;
+        if (!outgoing && key != Theme.key_chat_inBubble && key != Theme.key_chat_inBubbleSelected
+                && key != Theme.key_chat_outBubbleSelected && key != Theme.key_chat_inBubbleShadow
+                && key != Theme.key_chat_outBubbleShadow && key != Theme.key_chat_messageTextOut
+                && key != Theme.key_chat_messageTextIn) return null;
+        BubblePalette colors = palette;
+        if (colors == null) colors = loadPalette();
+        if (outgoing) return colors.out;
+        if (key == Theme.key_chat_inBubble) return colors.in;
+        if (key == Theme.key_chat_inBubbleSelected) return colors.inSelected;
+        if (key == Theme.key_chat_outBubbleSelected) return colors.outSelected;
+        if (key == Theme.key_chat_inBubbleShadow) return colors.inShadow;
+        if (key == Theme.key_chat_outBubbleShadow) return colors.outShadow;
+        return key == Theme.key_chat_messageTextOut ? colors.outText : colors.inText;
     }
 
     public static Integer parseColorSetting(String key) {

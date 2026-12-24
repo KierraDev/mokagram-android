@@ -287,3 +287,4 @@ public final class ScamGuard {
         return REASON_OK;
     }
 }
+

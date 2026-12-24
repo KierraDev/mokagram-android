@@ -20,6 +20,7 @@ public final class MokagramPresetTest {
         // 1. Export omits defaults and preserves unknown plugin keys
         Map<String, Object> cur = new LinkedHashMap<>();
         cur.put("ghost.enabled", Boolean.TRUE);
+        cur.put("player.island", Boolean.FALSE);
         cur.put("ghost.read", Boolean.TRUE); // equals default -> omitted
         cur.put("look.round_bubbles", 24);
         cur.put("ghost.schedule_from", "22:30");
@@ -34,6 +35,10 @@ public final class MokagramPresetTest {
         Map<String, Object> values = (Map<String, Object>) parsed.get("values");
         expect(Boolean.TRUE.equals(values.get("ghost.enabled")), "changed bool exported");
         expect(!values.containsKey("ghost.read"), "default bool omitted");
+        expect(Boolean.TRUE.equals(MokagramSettingsRegistry.find("player.island").defaultValue), "island on by default");
+        expect(Boolean.FALSE.equals(values.get("player.island")), "disabled island exported");
+        expect(Boolean.FALSE.equals(MokagramPresetCodec.previewImport(exported, new LinkedHashMap<>())
+                .validKnown.get("player.island")), "disabled island imported");
         expect(Integer.valueOf(24).equals(values.get("look.round_bubbles")), "changed int exported");
         expect("22:30".equals(values.get("ghost.schedule_from")), "changed schedule exported");
         expect(Boolean.TRUE.equals(values.get("plugin.demo.flag")), "unknown key preserved");

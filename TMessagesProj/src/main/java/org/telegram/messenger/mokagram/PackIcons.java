@@ -67,8 +67,14 @@ public final class PackIcons {
         if (account < 0) {
             account = UserConfig.selectedAccount;
         }
-        if (loadedAccount == account && (ownSet != null || iosSet != null)) {
+        if (loadedAccount == account && (ownSet != null && iosSet != null)) {
             return;
+        }
+        final int requested = account;
+        if (account != loadedAccount) {
+            altDocs.clear();
+            iosSet = ownSet = null;
+            ownHeartDoc = ownLogoDoc = null;
         }
         loadedAccount = account;
         final MediaDataController mdc = MediaDataController.getInstance(account);
@@ -76,7 +82,7 @@ public final class PackIcons {
         TLRPC.TL_inputStickerSetShortName ownReq = new TLRPC.TL_inputStickerSetShortName();
         ownReq.short_name = "mymoka";
         mdc.getStickerSet(ownReq, 0, false, set -> {
-            if (set == null || set.documents == null || set.documents.isEmpty()) {
+            if (loadedAccount != requested || set == null || set.documents == null || set.documents.isEmpty()) {
                 return;
             }
             ownSet = set;
@@ -90,7 +96,7 @@ public final class PackIcons {
         TLRPC.TL_inputStickerSetShortName iosReq = new TLRPC.TL_inputStickerSetShortName();
         iosReq.short_name = "iOSTelegram";
         mdc.getStickerSet(iosReq, 0, false, set -> {
-            if (set == null || set.documents == null) {
+            if (loadedAccount != requested || set == null || set.documents == null) {
                 return;
             }
             iosSet = set;
@@ -101,7 +107,7 @@ public final class PackIcons {
                     String alt = MessageObject.findAnimatedEmojiEmoticon(doc, null);
                     String norm = normalizeEmoji(alt);
                     if (!TextUtils.isEmpty(norm)) {
-                        altDocs.put(norm, doc);
+                        if (!altDocs.containsKey(norm)) altDocs.put(norm, doc);
                     }
                 }
             }
@@ -124,6 +130,9 @@ public final class PackIcons {
         if (view == null || ownHeartDoc == null || ownSet == null) {
             return false;
         }
+        // A single cycle in settings. Never change playback for a shared chat sticker.
+        view.getImageReceiver().setUniqKeyPrefix("moka_settings_");
+        view.getImageReceiver().setAutoRepeat(2);
         view.setImage(ImageLocation.getForDocument(ownHeartDoc), "128_128", (Drawable) null, ownSet);
         return true;
     }
@@ -132,6 +141,9 @@ public final class PackIcons {
         if (view == null || ownLogoDoc == null || ownSet == null) {
             return false;
         }
+        // A single cycle in settings. Never change playback for a shared chat sticker.
+        view.getImageReceiver().setUniqKeyPrefix("moka_settings_");
+        view.getImageReceiver().setAutoRepeat(2);
         view.setImage(ImageLocation.getForDocument(ownLogoDoc), "64_64", (Drawable) null, ownSet);
         return true;
     }
@@ -144,6 +156,9 @@ public final class PackIcons {
         if (doc == null) {
             return false;
         }
+        // A single cycle in settings. Never change playback for a shared chat sticker.
+        view.getImageReceiver().setUniqKeyPrefix("moka_settings_");
+        view.getImageReceiver().setAutoRepeat(2);
         view.setImage(ImageLocation.getForDocument(doc), "64_64", (Drawable) null, iosSet);
         return true;
     }

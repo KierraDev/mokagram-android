@@ -109,8 +109,8 @@ public final class MokaHistoryDatabase extends SQLiteOpenHelper {
             return false;
         }
         if (!MokagramSettings.getBool("history.save_for_bots")) {
-            TLRPC.User u = obj.getFromId() > 0
-                ? MessagesController.getInstance(obj.currentAccount).getUser(obj.getFromId())
+            TLRPC.User u = obj.getFromChatId() > 0
+                ? MessagesController.getInstance(obj.currentAccount).getUser(obj.getFromChatId())
                 : null;
             if (u != null && u.bot) {
                 return false;

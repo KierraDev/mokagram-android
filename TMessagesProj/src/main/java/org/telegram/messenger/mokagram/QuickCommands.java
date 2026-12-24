@@ -6,7 +6,6 @@ import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
-import org.telegram.messenger.ConnectionsManager;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
@@ -17,6 +16,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ChatActivity;
@@ -96,12 +96,12 @@ public final class QuickCommands {
                 return "";
             }
             case "tag": {
-                MokaNotesStore.getInstance().setTag(dialogId, cmd.arg);
+                MokaNotesStore.setTag(dialogId, cmd.arg);
                 toast(fragment, TextUtils.isEmpty(cmd.arg) ? R.string.MokaTagCleared : R.string.MokaTagSaved);
                 return "";
             }
             case "note": {
-                MokaNotesStore.getInstance().setNote(dialogId, cmd.arg);
+                MokaNotesStore.setNote(dialogId, cmd.arg);
                 toast(fragment, TextUtils.isEmpty(cmd.arg) ? R.string.MokaNoteCleared : R.string.MokaNoteSaved);
                 return "";
             }

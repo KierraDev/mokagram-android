@@ -16,7 +16,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_keyboard;
-import org.telegram.ui.Components.TLKeyboardHelper;
+import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 
 /**
  * Slice 2.4 utility hooks for chat tweaks: selection limits, full numbers,
@@ -142,8 +142,9 @@ public final class MokagramTweaks {
         if (up != null && up.user_id != 0) {
             return "tg://user?id=" + up.user_id;
         }
-        if (button.text != null && !button.text.isEmpty()) {
-            return button.text;
+        String txt = button.getText();
+        if (txt != null && !txt.isEmpty()) {
+            return txt;
         }
         return null;
     }

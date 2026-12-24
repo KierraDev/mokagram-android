@@ -18,6 +18,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.Vector;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -254,8 +255,8 @@ public final class PeekController {
         TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
         req.id.add(MessagesController.getInstance(account).getInputUser(user));
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error == null && response instanceof TLRPC.Vector) {
-                TLRPC.Vector vec = (TLRPC.Vector) response;
+            if (error == null && response instanceof Vector) {
+                Vector vec = (Vector) response;
                 ArrayList<TLRPC.User> users = new ArrayList<>();
                 PeekResult found = null;
                 int now = ConnectionsManager.getInstance(account).getCurrentTime();

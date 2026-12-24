@@ -25,9 +25,7 @@ public final class StreamerMode {
     }
 
     public static boolean isActive(StreamerPolicy.Field field) {
-        return StreamerPolicy.isActive(
-                MokagramSettings.getBool("streamer.enabled"),
-                MokagramSettings.getBool(StreamerPolicy.keyFor(field)));
+        return isEnabled() && StreamerPolicy.isActive(true, MokagramSettings.getBool(StreamerPolicy.keyFor(field)));
     }
 
     public static boolean isCaptureHidden() {
