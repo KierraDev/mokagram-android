@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
 apply plugin: 'org.telegram.build-app-plugin'
 
 repositories {
@@ -38,6 +39,10 @@ android {
     defaultConfig {
         applicationId 'ltd.kapusta.mokagram'
         minSdk 23
+        python {
+            version "3.12"
+            pyc { src false }
+        }
         targetSdk 36
         versionCode Integer.parseInt(APP_VERSION_CODE)
         versionName APP_VERSION_NAME + '-moka.1'
