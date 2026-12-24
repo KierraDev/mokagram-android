@@ -3738,6 +3738,30 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
                     topPanelLayout.setViewVisible(fragmentContextViewWrapper, visibility == VISIBLE);
                 }
             };
+            // Mokagram: the profile media section scrolls beneath the floating tab dock.
+            if (parent instanceof ProfileActivity && ((ProfileActivity)parent).myProfile) {
+                topPanelLayout.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    final int[] loc = new int[2];
+                    final android.view.ViewTreeObserver.OnPreDrawListener placement = () -> {
+                        if (fragmentContextView.getCurrentStyle() == FragmentContextView.STYLE_AUDIO_PLAYER) {
+                            topPanelLayout.getLocationInWindow(loc);
+                            boolean covered = loc[1] + topPanelLayout.getHeight() - dp(14)
+                                    > getRootView().getHeight() - dp(88);
+                            int visibility = covered ? INVISIBLE : VISIBLE;
+                            if (topPanelLayout.getVisibility() != visibility) topPanelLayout.setVisibility(visibility);
+                        } else if (topPanelLayout.getVisibility() == INVISIBLE) {
+                            topPanelLayout.setVisibility(VISIBLE);
+                        }
+                        return true;
+                    };
+                    @Override public void onViewAttachedToWindow(View v) {
+                        v.getViewTreeObserver().addOnPreDrawListener(placement);
+                    }
+                    @Override public void onViewDetachedFromWindow(View v) {
+                        if (v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnPreDrawListener(placement);
+                    }
+                });
+            }
             fragmentContextViewWrapper.addView(fragmentContextView);
             topPanelLayout.setCallFragmentContextView(fragmentContextView);
             addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, 48 -14, 0, 0));

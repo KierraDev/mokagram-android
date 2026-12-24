@@ -83,6 +83,7 @@ import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FourierTransform;
+import org.telegram.messenger.mokagram.SongSpectrum;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
@@ -1830,9 +1831,36 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void flush(int sampleRateHz, int channelCount, int encoding) {
-
+            rate = sampleRateHz;
+            stride = encoding == androidx.media3.common.C.ENCODING_PCM_16BIT ? channelCount*2 : 0;
+            filled = 0;
+            position = 0;
+            byteBuffer.clear();
         }
 
+        // Mokagram: tap the existing decoder without consuming its buffer or using a microphone.
+        private int rate, stride, filled;
+        private final float[] mono = new float[BUFFER_SIZE];
+        private final float[] window = makeWindow();
+        private float[] makeWindow() {
+            float[] w = new float[BUFFER_SIZE];
+            for (int i = 0; i < w.length; i++)
+                w[i] = (float)(.5 - .5*Math.cos(2*Math.PI*i/(w.length-1)));
+            return w;
+        }
+        private void capture(ByteBuffer b) {
+            if (stride <= 0 || !SongSpectrum.wanted()) return;
+            for (int i = b.position(); i <= b.limit()-stride; i += stride) {
+                int sample = (b.get(i)&255) | (b.get(i+1)<<8);
+                if (stride >= 4) sample = (sample + ((b.get(i+2)&255) | (b.get(i+3)<<8))) / 2;
+                mono[filled] = sample * window[filled] / 32768f;
+                if (++filled == BUFFER_SIZE) {
+                    filled = 0;
+                    fft.forward(mono);
+                    SongSpectrum.publish(fft.getSpectrumReal(),fft.getSpectrumImaginary(),rate,android.os.SystemClock.uptimeMillis());
+                }
+            }
+        }
 
         long lastUpdateTime;
 
@@ -1849,12 +1877,13 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
 
+            capture(buffer);
             if (!audioVisualizerDelegate.needUpdate()) {
                 return;
             }
 
-            int len = buffer.limit();
-            if (len > MAX_BUFFER_SIZE) {
+            int len = buffer.remaining();
+            if (len > byteBuffer.remaining()) {
                 audioUpdateHandler.removeCallbacksAndMessages(null);
                 audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
                 return;
@@ -1867,7 +1896,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             }
             position += len;
 
-            if (position >= BUFFER_SIZE) {
+            if (position >= BUFFER_SIZE * 2) {
                 len = BUFFER_SIZE;
                 byteBuffer.position(0);
                 for (int i = 0; i < len; i++) {

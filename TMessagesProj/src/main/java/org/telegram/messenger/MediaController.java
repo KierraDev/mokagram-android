@@ -1994,8 +1994,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int addedCount = currentSavedMusicList.list.size() - playlist.size();
                 playlist.clear();
                 playlist.addAll(currentSavedMusicList.list);
-                sortPlaylist();
+                // Mokagram: the profile API lists the first track first, next() steps backwards.
+                Collections.reverse(playlist);
                 if (SharedConfig.shuffleMusic) {
+                    // Mokagram: the cursor was an index into the previous shuffled queue.
+                    currentPlaylistNum = playlist.indexOf(playingMessageObject);
                     buildShuffledPlayList();
                 } else if (playingMessageObject != null) {
                     int newIndex = playlist.indexOf(playingMessageObject);
@@ -2952,6 +2955,35 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public void playNextMessage() {
         playNextMessageWithoutOrder(false);
+    }
+
+    // Mokagram: use the same order and cursor as next/previous, including shuffle.
+    public ArrayList<MessageObject> mokaMusicQueue() {
+        return SharedConfig.shuffleMusic && !shuffledPlaylist.isEmpty() ? shuffledPlaylist : playlist;
+    }
+
+    public void playMokaMusic(MessageObject song, MessagesController.SavedMusicList saved) {
+        if (song == null || !song.isMusic()) return;
+        if (saved != null && saved != currentSavedMusicList) {
+            if (saved.currentAccount != song.currentAccount || !saved.list.contains(song)) return;
+            clearPlaylist();
+            currentSavedMusicList = saved;
+            forceLoopCurrentPlaylist = false;
+            playlist.addAll(saved.list);
+            Collections.reverse(playlist);
+            currentPlaylistNum = playlist.indexOf(song);
+            if (SharedConfig.shuffleMusic) buildShuffledPlayList();
+        }
+        int index = mokaMusicQueue().indexOf(song);
+        if (index < 0) return;
+        currentPlaylistNum = index;
+        if (!isSamePlayingMessage(song)) {
+            playMusicAgain = true;
+            if (playingMessageObject != null) playingMessageObject.resetPlayingProgress();
+            playMessage(song);
+        } else if (isMessagePaused()) {
+            playMessage(song);
+        }
     }
 
     public boolean findMessageInPlaylistAndPlay(MessageObject messageObject) {

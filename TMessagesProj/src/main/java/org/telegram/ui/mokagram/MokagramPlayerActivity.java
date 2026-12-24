@@ -15,7 +15,10 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Typeface;
+import android.widget.ImageView;
+import org.telegram.ui.Components.PlayPauseDrawable;
+import org.telegram.ui.Components.RLottieImageView;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Handler;
@@ -39,6 +42,8 @@ import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.messenger.mokagram.LrcParser;
 import org.telegram.messenger.mokagram.LyricsRepository;
@@ -56,32 +61,66 @@ import java.util.Locale;
 
 /**
  * mokaGram Music Hub: Vinyl spinning cover disc, synchronized LRC lyrics,
- * dynamic cover gradient backdrop, Equalizer/BassBoost presets, queue & SoundCloud streaming.
+ * cover-tinted backdrop, Equalizer/BassBoost presets, queue & SoundCloud streaming.
  */
 public class MokagramPlayerActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+    public static void open(BaseFragment host) {
+        if (host == null || host.getParentLayout() == null) {
+            host = org.telegram.ui.LaunchActivity.getSafeLastFragment();
+        }
+        if (host == null || host.getParentLayout() == null || host instanceof MokagramPlayerActivity
+                || host.getParentLayout().getLastFragment() instanceof MokagramPlayerActivity) return;
+        MokagramPlayerActivity player = new MokagramPlayerActivity();
+        player.setCurrentAccount(host.getCurrentAccount());
+        host.presentFragment(player);
+    }
+
+    private MessageObject currentSong() {
+        MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+        return msg != null && msg.currentAccount == currentAccount && msg.isMusic() ? msg : null;
+    }
+
     private static final int TAB_PLAYER = 0;
     private static final int TAB_LYRICS = 1;
     private static final int TAB_QUEUE = 2;
     private static final int TAB_SOUNDCLOUD = 3;
 
     private FrameLayout rootLayout;
-    private View dynamicBgView;
+    private static final int CANVAS = 0xff19191b;
+    private int backdrop = CANVAS;
+    private android.animation.ValueAnimator colorFade;
     private VinylCoverView vinylView;
     private ExpressiveSeekView seekView;
     private TextView titleView;
     private TextView artistView;
     private TextView timeLeftView;
     private TextView timeRightView;
-    private TextView playPauseBtn;
+    private ImageView playPauseBtn;
+    private PlayPauseDrawable transportIcon;
+    private Boolean displayedPlaying;
     private TextView filterBtn;
     private TextView eqBtn;
 
     private FrameLayout contentPager;
     private LinearLayout playerTabView;
+    private MokaSongMeter playerMeter;
+    private ImageView lyricArt;
+    private TextView lyricTitle, lyricArtist;
+    private LinearLayout lyricsPage;
+    private boolean widePlayer;
+    private android.animation.ValueAnimator lyricMotion;
+    private long manualScrollUntil;
     private ScrollView lyricsScroll;
     private LinearLayout lyricsContainer;
-    private ScrollView queueScroll;
-    private LinearLayout queueContainer;
+    private android.widget.ListView queueScroll;
+    private QueueAdapter queueAdapter;
+    private LinearLayout transport;
+    private View audioOptions;
+    private TextView findMusic, savedMusic;
+    private MessagesController.SavedMusicList library;
+    private ImageView orderButton, repeatButton;
+    private View prevBtn, nextBtn;
+    private boolean hasTrack;
     private LinearLayout scTabView;
     private LinearLayout scResultsContainer;
     private EditText scSearchInput;
@@ -95,17 +134,24 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private int activeLyricIndex = -1;
     private final List<TextView> lyricViews = new ArrayList<>();
 
+    private List<SoundCloudClient.Track> cloudQueue = java.util.Collections.emptyList();
     private MediaPlayer scPlayer;
     private SoundCloudClient.Track scCurrentTrack;
     private boolean scPrepared = false;
     private boolean scPlaying = false;
 
+    private boolean foreground;
+    private long shownSecond = -1, shownDuration = -1;
+    private int streamRequest, resultsRequest;
+    private android.widget.HorizontalScrollView tabStrip;
+    private int highlighted = -1;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
+            if (!foreground || scPlayer == null || !scPlaying) return;
             updateProgressUi();
-            handler.postDelayed(this, 180L);
+            handler.postDelayed(this, currentTab == TAB_LYRICS ? 50L : 125L);
         }
     };
 
@@ -116,23 +162,86 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingDidReset);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.musicListLoaded);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.moreMusicDidLoad);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.musicDidLoad);
         return true;
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        foreground = true;
+        handler.removeCallbacks(ticker);
+        if (titleView != null) {
+            refreshTrackMetadata();
+            updateProgressUi();
+            if (currentTab == TAB_QUEUE) rebuildQueueList();
+        }
+        handler.post(ticker);
+    }
+
+    @Override
+    public void onPause() {
+        foreground = false;
+        if (playerMeter != null) playerMeter.setPlaying(false);
+        if (lyricMotion != null) lyricMotion.cancel();
+        if (colorFade != null) colorFade.end();
+        if (vinylView != null) {
+            vinylView.animate().cancel();
+            vinylView.setScaleX(1f);
+            vinylView.setScaleY(1f);
+            vinylView.setSpinning(false);
+        }
+        if (contentPager != null) {
+            for (int i = 0; i < contentPager.getChildCount(); i++) {
+                View child = contentPager.getChildAt(i);
+                child.animate().cancel();
+                child.setTranslationX(0f);
+                child.setScaleX(1f);
+                child.setScaleY(1f);
+                child.setAlpha(1f);
+            }
+        }
+        if (seekView != null) seekView.wavy = false;
+        handler.removeCallbacks(ticker);
+        super.onPause();
+    }
+
+    @Override
     public void onFragmentDestroy() {
+        foreground = false;
+        if (playerMeter != null) playerMeter.setPlaying(false);
+        if (lyricMotion != null) lyricMotion.cancel();
         handler.removeCallbacks(ticker);
         releaseSoundCloudPlayer();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.musicListLoaded);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.moreMusicDidLoad);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.musicDidLoad);
+        ++resultsRequest;
+        lastTrackKey = "";
         super.onFragmentDestroy();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (scCurrentTrack == null) {
+        if (id == NotificationCenter.musicListLoaded || id == NotificationCenter.moreMusicDidLoad
+                || id == NotificationCenter.musicDidLoad) {
+            if (foreground && currentTab == TAB_QUEUE) rebuildQueueList();
+            return;
+        }
+        if (id == NotificationCenter.messagePlayingDidStart && scCurrentTrack != null) {
+            releaseSoundCloudPlayer();
+        }
+        if (scCurrentTrack == null && foreground && titleView != null) {
+            if (id == NotificationCenter.messagePlayingProgressDidChanged) {
+                updateProgressUi();
+                return;
+            }
             refreshTrackMetadata();
             updateProgressUi();
             if (currentTab == TAB_QUEUE) {
@@ -145,7 +254,8 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(MokaUi.str(context, "MokaMusicHubTitle"));
-        actionBar.setBackgroundColor(Color.TRANSPARENT);
+        actionBar.setCastShadows(false);
+        actionBar.setBackgroundColor(backdrop);
         actionBar.setItemsColor(0xffffffff, false);
         actionBar.setTitleColor(0xffffffff);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -158,12 +268,10 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
                 }
             }
         });
-        actionBar.createMenu().addItem(1, R.drawable.msg_settings);
+        actionBar.createMenu().addItem(1, R.drawable.msg_photo_settings);
 
         rootLayout = new FrameLayout(context);
-        dynamicBgView = new View(context);
-        dynamicBgView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff1f2232, 0xff0d0e14}));
-        rootLayout.addView(dynamicBgView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        rootLayout.setBackgroundColor(backdrop);
 
         LinearLayout mainCol = new LinearLayout(context);
         mainCol.setOrientation(LinearLayout.VERTICAL);
@@ -174,21 +282,35 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         LinearLayout tabs = new LinearLayout(context);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setGravity(Gravity.CENTER);
+        tabs.setPadding(dp(4), dp(4), dp(4), dp(4));
+        tabStrip = new android.widget.HorizontalScrollView(context);
+        tabStrip.setFillViewport(true);
+        tabStrip.setHorizontalScrollBarEnabled(false);
+        tabStrip.setBackground(MokaUi.roundRect(0x50000000, 22));
+        int[] icons = {R.drawable.msg_voice_headphones, R.drawable.outline_caption_24,
+                R.drawable.msg_list, R.drawable.moka_soundcloud};
         String[] tabKeys = {"MokaMusicTabPlayer", "MokaMusicTabLyrics", "MokaMusicTabQueue", "SoundCloud"};
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             TextView tv = new TextView(context);
             tv.setText(i == 3 ? "SoundCloud" : MokaUi.str(context, tabKeys[i]));
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             tv.setTypeface(AndroidUtilities.bold());
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(12), dp(7), dp(12), dp(7));
+            tv.setSingleLine(true);
+            tv.setIncludeFontPadding(false);
+            tv.setPadding(dp(6), dp(7), dp(6), dp(6));
+            tv.setCompoundDrawables(null, glyph(context, icons[i], 22, 0xffdedee2), null, null);
+            tv.setCompoundDrawablePadding(dp(3));
+            MokaUi.pressFeedback(tv);
             tv.setOnClickListener(v -> selectTab(idx));
             tabButtons[i] = tv;
-            tabs.addView(tv, LayoutHelper.createLinear(0, 34, 1f, 3, 0, 3, 0));
+            tabs.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 56, 1f));
         }
-        mainCol.addView(tabs, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+        tabStrip.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 64));
+        mainCol.addView(tabStrip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
+        widePlayer = false;
         contentPager = new FrameLayout(context);
         mainCol.addView(contentPager, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
 
@@ -198,17 +320,28 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         buildSoundCloudTab(context);
 
         contentPager.addView(playerTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        contentPager.addView(lyricsScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        contentPager.addView(lyricsPage, LayoutHelper.createFrame(-1,-1));
+        contentPager.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            boolean wide = r-l >= dp(680) && b-t >= dp(310);
+            if (wide != widePlayer || (wide && r-l != or-ol)) {
+                widePlayer = wide;
+                layoutPlayer();
+                updateProgressUi();
+            }
+        });
         contentPager.addView(queueScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         contentPager.addView(scTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        buildTransportControls(context, mainCol);
+        shownSecond = shownDuration = -1;
+        lastTrackKey = "";
+        transport = new LinearLayout(context);
+        transport.setOrientation(LinearLayout.VERTICAL);
+        mainCol.addView(transport, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        buildTransportControls(context, transport);
 
         selectTab(TAB_PLAYER);
         refreshTrackMetadata();
         updateProgressUi();
-        handler.post(ticker);
-
         fragmentView = rootLayout;
         return fragmentView;
     }
@@ -217,14 +350,19 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         playerTabView = new LinearLayout(context);
         playerTabView.setOrientation(LinearLayout.VERTICAL);
         playerTabView.setGravity(Gravity.CENTER);
+        playerTabView.setPadding(0, 0, 0, dp(10));
 
         vinylView = new VinylCoverView(context);
-        vinylView.setOnClickListener(v -> selectTab(TAB_LYRICS));
-        playerTabView.addView(vinylView, LayoutHelper.createLinear(230, 230, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 14));
+        vinylView.setOnClickListener(v -> selectTab(hasTrack ? TAB_LYRICS : TAB_SOUNDCLOUD));
+        playerTabView.addView(vinylView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f,
+                Gravity.CENTER_HORIZONTAL, 0, 8, 0, 12));
 
+        playerMeter = new MokaSongMeter(context);
+        playerTabView.addView(playerMeter, LayoutHelper.createLinear(68, 24, Gravity.CENTER_HORIZONTAL,0,0,0,5));
         titleView = new TextView(context);
         titleView.setTextColor(0xffffffff);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 23);
+        titleView.setLetterSpacing(-0.02f);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setGravity(Gravity.CENTER);
         titleView.setMaxLines(2);
@@ -232,8 +370,9 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         playerTabView.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 4, 12, 4));
 
         artistView = new TextView(context);
+        artistView.setTypeface(AndroidUtilities.mokaRegular());
         artistView.setTextColor(0xb3ffffff);
-        artistView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        artistView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         artistView.setGravity(Gravity.CENTER);
         artistView.setSingleLine(true);
         artistView.setEllipsize(TextUtils.TruncateAt.END);
@@ -245,25 +384,154 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         filterBtn = makeDarkChip(context, "", v -> showFilterPicker(context));
         eqBtn = makeDarkChip(context, "EQ / Bass", v ->
             AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> updateFilterLabel(context)));
+        leadingIcon(filterBtn, R.drawable.msg_photo_settings, 0xffffffff);
+        leadingIcon(eqBtn, R.drawable.msg_voice_headphones, 0xffffffff);
         dspRow.addView(filterBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32, 0, 0, 8, 0));
         dspRow.addView(eqBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32));
         updateFilterLabel(context);
+        audioOptions = dspRow;
+        findMusic = makeDarkChip(context, MokaUi.str(context, "MokaFindMusic"), v -> {
+            selectTab(TAB_SOUNDCLOUD);
+            scSearchInput.requestFocus();
+            AndroidUtilities.showKeyboard(scSearchInput);
+        });
+        findMusic.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        findMusic.setPadding(dp(22), 0, dp(22), 0);
+        findMusic.setTextColor(0xfff5f5f7);
+        findMusic.setBackground(MokaUi.roundRect(0x20ffffff, 24));
+        savedMusic = makeDarkChip(context, LocaleController.getString(R.string.StoryMusicProfileMusic), v -> {
+            if (library == null) {
+                library = new MessagesController.SavedMusicList(currentAccount, getUserConfig().getClientUserId());
+            }
+            if (library.list.isEmpty()) library.load();
+            selectTab(TAB_QUEUE);
+        });
+        savedMusic.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        leadingIcon(findMusic, R.drawable.moka_soundcloud, 0xfff5f5f7);
+        leadingIcon(savedMusic, R.drawable.msg_voice_headphones, 0xff19191b);
+        savedMusic.setTextColor(0xff19191b);
+        savedMusic.setBackground(MokaUi.roundRect(0xfff5f5f7, 24));
+        savedMusic.setPadding(dp(22), 0, dp(22), 0);
+        playerTabView.addView(savedMusic, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 12, 16, 0));
+        playerTabView.addView(findMusic, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
         playerTabView.addView(dspRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
+    private boolean dualPane() {
+        return widePlayer && hasTrack && (currentTab == TAB_LYRICS || currentTab == TAB_PLAYER);
+    }
+
+    private void layoutPlayer() {
+        boolean dual = dualPane();
+        int split = dual ? Math.round(contentPager.getWidth()*.44f) : 0;
+        FrameLayout.LayoutParams left = (FrameLayout.LayoutParams)playerTabView.getLayoutParams();
+        FrameLayout.LayoutParams right = (FrameLayout.LayoutParams)lyricsPage.getLayoutParams();
+        int w = dual ? split : -1;
+        if (w!=left.width || right.leftMargin!=split) {
+            left.width=w;
+            right.leftMargin=split;
+            playerTabView.setLayoutParams(left);
+            lyricsPage.setLayoutParams(right);
+        }
+        playerTabView.setVisibility(dual || currentTab == TAB_PLAYER ? View.VISIBLE : View.GONE);
+        lyricsPage.setVisibility(dual || currentTab == TAB_LYRICS ? View.VISIBLE : View.GONE);
+        lyricsPage.getChildAt(0).setVisibility(dual || !hasTrack ? View.GONE : View.VISIBLE);
+    }
+
     private void buildLyricsTab(Context context) {
+        lyricsPage = new LinearLayout(context);
+        lyricsPage.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout info = new LinearLayout(context);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        info.setOnClickListener(v -> selectTab(TAB_PLAYER));
+        MokaUi.tactile(info);
+        lyricArt = new ImageView(context);
+        lyricArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        lyricArt.setBackground(MokaUi.roundRect(0x20ffffff,11));
+        lyricArt.setClipToOutline(true);
+        info.addView(lyricArt,LayoutHelper.createLinear(44,44,0,0,12,0));
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        lyricTitle = new TextView(context);
+        lyricArtist = new TextView(context);
+        for (TextView label : new TextView[]{lyricTitle,lyricArtist}) {
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setTypeface(label==lyricTitle ? AndroidUtilities.bold() : AndroidUtilities.mokaRegular());
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP,label==lyricTitle ? 16 : 14);
+            label.setTextColor(label==lyricTitle ? 0xffffffff : 0xb3ffffff);
+            labels.addView(label,LayoutHelper.createLinear(-1,-2));
+        }
+        info.addView(labels,LayoutHelper.createLinear(0,-2,1f));
+        lyricsPage.addView(info,LayoutHelper.createLinear(-1,58,12,0,12,4));
         lyricsScroll = new ScrollView(context);
+        lyricsPage.addView(lyricsScroll,LayoutHelper.createLinear(-1,0,1f));
         lyricsContainer = new LinearLayout(context);
         lyricsContainer.setOrientation(LinearLayout.VERTICAL);
         lyricsContainer.setPadding(dp(8), dp(12), dp(8), dp(24));
+        lyricsScroll.setVerticalScrollBarEnabled(false);
+        lyricsScroll.setVerticalFadingEdgeEnabled(true);
+        lyricsScroll.setFadingEdgeLength(dp(20));
+        lyricsScroll.setOnTouchListener((v,e) -> {
+            if (lyricMotion != null) lyricMotion.cancel();
+            manualScrollUntil = SystemClock.uptimeMillis() + 3000;
+            return false;
+        });
+        lyricsScroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (b-t != ob-ot && b > t) {
+                lyricsContainer.setPadding(dp(8),dp(10),dp(8),(b-t)*3/4);
+                highlightActiveLyric();
+            }
+        });
         lyricsScroll.addView(lyricsContainer);
     }
 
     private void buildQueueTab(Context context) {
-        queueScroll = new ScrollView(context);
-        queueContainer = new LinearLayout(context);
-        queueContainer.setOrientation(LinearLayout.VERTICAL);
-        queueScroll.addView(queueContainer);
+        queueScroll = new android.widget.ListView(context);
+        queueScroll.setDivider(null);
+        queueScroll.setDividerHeight(dp(6));
+        queueAdapter = new QueueAdapter();
+        queueScroll.setAdapter(queueAdapter);
+        queueScroll.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView view, int state) {}
+            @Override public void onScroll(android.widget.AbsListView view, int first, int visible, int total) {
+                if (scCurrentTrack != null || !foreground || currentTab != TAB_QUEUE || visible == 0 || total < 10) return;
+                if (library != null) {
+                    if (first + visible >= total - 4) library.load();
+                } else if (currentSong() != null && (SharedConfig.playOrderReversed
+                        ? first < 4 : first + visible >= total - 4)) {
+                    MediaController.getInstance().loadMoreMusic();
+                }
+            }
+        });
+        queueScroll.setOnItemClickListener((parent, view, position, id) -> {
+            if (scCurrentTrack != null) {
+                if (position >= 0 && position < cloudQueue.size()) {
+                    if (cloudQueue.get(position) != scCurrentTrack) playSoundCloudTrack(cloudQueue.get(position));
+                    selectTab(TAB_PLAYER);
+                }
+                return;
+            }
+            MessageObject item = queueAdapter.getItem(position);
+            if (item == null) return;
+            releaseSoundCloudPlayer();
+            MediaController.getInstance().playMokaMusic(item, library);
+            library = null;
+            refreshTrackMetadata();
+            selectTab(TAB_PLAYER);
+        });
+    }
+
+    private static android.graphics.drawable.Drawable glyph(Context context, int id, int size, int color) {
+        android.graphics.drawable.Drawable icon = context.getDrawable(id).mutate();
+        icon.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+        icon.setBounds(0, 0, dp(size), dp(size));
+        return icon;
+    }
+
+    private static void leadingIcon(TextView button, int id, int color) {
+        button.setCompoundDrawablesRelative(glyph(button.getContext(), id, 20, color), null, null, null);
+        button.setCompoundDrawablePadding(dp(7));
     }
 
     private void buildSoundCloudTab(Context context) {
@@ -277,40 +545,71 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
 
         scSearchInput = new EditText(context);
         scSearchInput.setHint(MokaUi.str(context, "MokaSoundCloudSearchHint"));
+        scSearchInput.setTypeface(AndroidUtilities.mokaRegular());
+        scSearchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        scSearchInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         scSearchInput.setHintTextColor(0x88ffffff);
         scSearchInput.setTextColor(0xffffffff);
         scSearchInput.setSingleLine(true);
         scSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        scSearchInput.setBackground(MokaUi.roundRect(0x26ffffff, 12));
-        scSearchInput.setPadding(dp(12), dp(8), dp(12), dp(8));
+        scSearchInput.setBackground(MokaUi.roundRect(0x14ffffff, 24));
+        scSearchInput.setPadding(dp(18), 0, dp(12), 0);
         scSearchInput.setOnEditorActionListener((v, actionId, event) -> {
             runSoundCloudSearch(context);
             return true;
         });
-        bar.addView(scSearchInput, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
-
-        TextView goBtn = makeDarkChip(context, LocaleController.getString(R.string.Search), v -> runSoundCloudSearch(context));
-        bar.addView(goBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36, 0, 0, 6, 0));
-
-        TextView likesBtn = makeDarkChip(context, "♥", v -> loadSoundCloudLikes(context));
-        bar.addView(likesBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
+        bar.addView(scSearchInput, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 8, 0));
+        ImageView search = new ImageView(context);
+        search.setPadding(dp(12), dp(12), dp(12), dp(12));
+        search.setImageDrawable(glyph(context, R.drawable.msg_search, 24, 0xff19191b));
+        search.setContentDescription(LocaleController.getString(R.string.Search));
+        search.setBackground(MokaUi.roundRect(0xfff5f5f7, 24));
+        search.setOnClickListener(v -> runSoundCloudSearch(context));
+        MokaUi.pressFeedback(search);
+        bar.addView(search, LayoutHelper.createLinear(48, 48));
         scTabView.addView(bar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        scAuthBtn = makeDarkChip(context, "", v -> {
+        LinearLayout account = new LinearLayout(context);
+        account.setOrientation(LinearLayout.VERTICAL);
+        account.setBackground(MokaUi.roundRect(0x10ffffff, 20));
+        scAuthBtn = cloudAction(context, R.drawable.msg_openprofile, v -> {
             if (SoundCloudClient.isSignedIn()) {
-                loadSoundCloudLikes(context);
+                presentFragment(new MokagramCategoryActivity("music", "soundcloud"));
             } else {
                 presentFragment(new SoundCloudLoginActivity(() -> updateScAuthButton(context)));
             }
         });
         updateScAuthButton(context);
-        scTabView.addView(scAuthBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32, Gravity.LEFT, 0, 0, 0, 6));
+        account.addView(scAuthBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+        View divider = new View(context);
+        divider.setBackgroundColor(0x12ffffff);
+        account.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 50, 0, 14, 0));
+        TextView likes = cloudAction(context, R.drawable.msg_fave, v -> loadSoundCloudLikes(context));
+        likes.setText(MokaUi.str(context, "MokaLikedTracks"));
+        account.addView(likes, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+        scTabView.addView(account, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
 
         ScrollView scScroll = new ScrollView(context);
         scResultsContainer = new LinearLayout(context);
         scResultsContainer.setOrientation(LinearLayout.VERTICAL);
         scScroll.addView(scResultsContainer);
         scTabView.addView(scScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+    }
+
+    private TextView cloudAction(Context context, int icon, View.OnClickListener click) {
+        TextView row = makeDarkChip(context, "", click);
+        row.setBackground(null);
+        row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        row.setTypeface(AndroidUtilities.mokaRegular());
+        row.setPadding(dp(16), 0, dp(14), 0);
+        row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        row.setSingleLine(true);
+        row.setEllipsize(TextUtils.TruncateAt.END);
+        row.setCompoundDrawablePadding(dp(12));
+        android.graphics.drawable.Drawable arrow = glyph(context, R.drawable.msg_arrowright, 18, 0x94ffffff);
+        arrow.setAutoMirrored(true);
+        row.setCompoundDrawablesRelative(glyph(context, icon, 22, 0xfff5f5f7), null, arrow, null);
+        return row;
     }
 
     private void buildTransportControls(Context context, LinearLayout mainCol) {
@@ -321,9 +620,13 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         LinearLayout timeRow = new LinearLayout(context);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
         timeLeftView = new TextView(context);
+        timeLeftView.setTypeface(AndroidUtilities.mokaRegular());
+        timeLeftView.setFontFeatureSettings("tnum, lnum");
         timeLeftView.setTextColor(0x99ffffff);
         timeLeftView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         timeRightView = new TextView(context);
+        timeRightView.setTypeface(AndroidUtilities.mokaRegular());
+        timeRightView.setFontFeatureSettings("tnum, lnum");
         timeRightView.setTextColor(0x99ffffff);
         timeRightView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         timeRightView.setGravity(Gravity.RIGHT);
@@ -335,45 +638,125 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
 
-        TextView prevBtn = makeCircleBtn(context, "⏮", 48, 0x22ffffff, v -> {
-            if (scCurrentTrack != null) {
-                releaseSoundCloudPlayer();
-                refreshTrackMetadata();
-            } else {
-                MediaController.getInstance().playPreviousMessage();
-            }
+        prevBtn = skipButton(context, false, v -> {
+            if (scCurrentTrack != null) skipCloud(-1);
+            else if (currentSong() != null) MediaController.getInstance().playPreviousMessage();
         });
-        playPauseBtn = makeCircleBtn(context, "▶", 60, 0xffffffff, v -> togglePlayPause());
-        playPauseBtn.setTextColor(0xff111111);
-        TextView nextBtn = makeCircleBtn(context, "⏭", 48, 0x22ffffff, v -> {
-            if (scCurrentTrack != null) {
-                releaseSoundCloudPlayer();
-                refreshTrackMetadata();
-            } else {
-                MediaController.getInstance().playNextMessage();
-            }
+        displayedPlaying = null;
+        playPauseBtn = new ImageView(context);
+        playPauseBtn.setScaleType(ImageView.ScaleType.CENTER);
+        transportIcon = new PlayPauseDrawable(26);
+        playPauseBtn.setImageDrawable(transportIcon);
+        playPauseBtn.setColorFilter(0xff151517);
+        playPauseBtn.setBackground(MokaUi.roundRect(0xffffffff, 30));
+        playPauseBtn.setOnClickListener(v -> togglePlayPause());
+        nextBtn = skipButton(context, true, v -> {
+            if (scCurrentTrack != null) skipCloud(1);
+            else if (currentSong() != null) MediaController.getInstance().playNextMessage();
         });
 
-        controls.addView(prevBtn, LayoutHelper.createLinear(48, 48, 0, 0, 22, 0));
+        MokaUi.pressFeedback(prevBtn);
+        MokaUi.pressFeedback(nextBtn);
+        MokaUi.pressFeedback(playPauseBtn);
+        orderButton = modeButton(context);
+        MokaUi.tactile(orderButton);
+        orderButton.setOnClickListener(v -> changeOrder(SharedConfig.shuffleMusic ? 0 : 2));
+        orderButton.setOnLongClickListener(v -> {
+            changeOrder(SharedConfig.playOrderReversed ? 0 : 1);
+            return true;
+        });
+        repeatButton = modeButton(context);
+        MokaUi.tactile(repeatButton);
+        repeatButton.setOnClickListener(v -> {
+            SharedConfig.setRepeatMode((SharedConfig.repeatMode + 1) % 3);
+            updateModes();
+        });
+        controls.addView(orderButton, LayoutHelper.createLinear(0, 48, 1f));
+        controls.addView(prevBtn, LayoutHelper.createLinear(48, 48, 0, 0, 12, 0));
         controls.addView(playPauseBtn, LayoutHelper.createLinear(60, 60));
-        controls.addView(nextBtn, LayoutHelper.createLinear(48, 48, 22, 0, 0, 0));
+        controls.addView(nextBtn, LayoutHelper.createLinear(48, 48, 12, 0, 0, 0));
+        controls.addView(repeatButton, LayoutHelper.createLinear(0, 48, 1f));
         mainCol.addView(controls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
+    private ImageView modeButton(Context context) {
+        ImageView button = new ImageView(context);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        MokaUi.pressFeedback(button);
+        return button;
+    }
+
+    private void changeOrder(int mode) {
+        if (currentSong() == null || MediaController.getInstance().getPlaylist().isEmpty()) return;
+        MediaController.getInstance().setPlaybackOrderType(mode);
+        updateModes();
+        if (currentTab == TAB_QUEUE) rebuildQueueList();
+    }
+
+    private void updateModes() {
+        boolean cloud = scCurrentTrack != null;
+        int index = cloud ? cloudQueue.indexOf(scCurrentTrack) : -1;
+        prevBtn.setEnabled(!cloud || index > 0);
+        nextBtn.setEnabled(!cloud || index >= 0 && index + 1 < cloudQueue.size());
+        prevBtn.setAlpha(prevBtn.isEnabled() ? 1f : .35f);
+        nextBtn.setAlpha(nextBtn.isEnabled() ? 1f : .35f);
+        orderButton.setVisibility(cloud ? View.INVISIBLE : View.VISIBLE);
+        repeatButton.setVisibility(cloud ? View.INVISIBLE : View.VISIBLE);
+        boolean reverse = SharedConfig.playOrderReversed;
+        boolean ordered = reverse || SharedConfig.shuffleMusic;
+        orderButton.setImageResource(reverse ? R.drawable.player_new_order : R.drawable.player_new_shuffle);
+        orderButton.setSelected(ordered);
+        orderButton.setColorFilter(ordered ? 0xffffffff : 0x99ffffff);
+        orderButton.setContentDescription(LocaleController.getString(reverse ? R.string.ReverseOrder : R.string.ShuffleList));
+        int repeat = SharedConfig.repeatMode;
+        repeatButton.setImageResource(repeat == 2 ? R.drawable.player_new_repeatone : R.drawable.player_new_repeatall);
+        repeatButton.setSelected(repeat != 0);
+        repeatButton.setColorFilter(repeat != 0 ? 0xffffffff : 0x99ffffff);
+        repeatButton.setContentDescription(LocaleController.getString(repeat == 2 ? R.string.RepeatSong : R.string.RepeatList));
+    }
+
     private void selectTab(int idx) {
+        int direction = Integer.compare(idx, currentTab) * (LocaleController.isRTL ? -1 : 1);
+        boolean changing = currentTab != idx;
+        if (idx != TAB_SOUNDCLOUD && scSearchInput.hasFocus()) {
+            AndroidUtilities.hideKeyboard(scSearchInput);
+            scSearchInput.clearFocus();
+        }
         currentTab = idx;
-        playerTabView.setVisibility(idx == TAB_PLAYER ? View.VISIBLE : View.GONE);
-        lyricsScroll.setVisibility(idx == TAB_LYRICS ? View.VISIBLE : View.GONE);
+        layoutPlayer();
         queueScroll.setVisibility(idx == TAB_QUEUE ? View.VISIBLE : View.GONE);
         scTabView.setVisibility(idx == TAB_SOUNDCLOUD ? View.VISIBLE : View.GONE);
 
         for (int i = 0; i < 4; i++) {
             boolean active = i == idx;
             tabButtons[i].setTextColor(active ? 0xff111111 : 0xccffffff);
-            tabButtons[i].setBackground(MokaUi.roundRect(active ? 0xffffffff : 0x22ffffff, 17));
+            tabButtons[i].setSelected(active);
+            tabButtons[i].getCompoundDrawables()[1].setColorFilter(
+                    active ? 0xff171719 : 0xffceced2, android.graphics.PorterDuff.Mode.SRC_IN);
+            tabButtons[i].setBackground(active ? MokaUi.roundRect(0xfff5f5f7, 18) : null);
+            if (active && changing) {
+                tabStrip.smoothScrollTo(tabButtons[i].getLeft() - (tabStrip.getWidth() - tabButtons[i].getWidth()) / 2, 0);
+            }
+        }
+        if (changing && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())) {
+            View page = idx == TAB_PLAYER ? playerTabView : idx == TAB_LYRICS ? lyricsPage
+                    : idx == TAB_QUEUE ? queueScroll : scTabView;
+            page.animate().cancel();
+            page.setScaleX(.976f);
+            page.setScaleY(.976f);
+            page.setAlpha(.72f);
+            page.setTranslationX(direction * dp(21));
+            page.animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f).setDuration(315)
+                    .setInterpolator(MokaUi.OPEN).start();
+        }
+        updateProgressUi();
+        if (idx == TAB_LYRICS) {
+            highlightActiveLyric();
         }
         if (idx == TAB_QUEUE) {
             rebuildQueueList();
+            int focus = scCurrentTrack != null ? cloudQueue.indexOf(scCurrentTrack) : queueAdapter.items.indexOf(currentSong());
+            queueScroll.setSelection(Math.max(0, focus - 1));
         }
     }
 
@@ -391,11 +774,11 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             directArtUrl = scCurrentTrack.artworkUrl;
             durationMs = scCurrentTrack.durationMs;
         } else {
-            MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+            MessageObject msg = currentSong();
             if (msg != null) {
                 title = msg.getMusicTitle();
                 artist = msg.getMusicAuthor();
-                durationMs = Math.max(0L, (long) msg.getDuration() * 1000L);
+                durationMs = Math.max(0L, Math.round(msg.getDuration() * 1000.0));
                 AudioInfo info = MediaController.getInstance().getAudioInfo();
                 if (info != null) {
                     localCover = info.getCover();
@@ -403,52 +786,108 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             }
         }
 
+        hasTrack = scCurrentTrack != null || currentSong() != null;
+        transport.setVisibility(hasTrack ? View.VISIBLE : View.GONE);
+        audioOptions.setVisibility(hasTrack ? View.VISIBLE : View.GONE);
+        findMusic.setVisibility(hasTrack ? View.GONE : View.VISIBLE);
+        savedMusic.setVisibility(hasTrack ? View.GONE : View.VISIBLE);
+        updateModes();
         if (TextUtils.isEmpty(title)) {
             title = ctx != null ? MokaUi.str(ctx, "MokaMusicNothingPlaying") : "Nothing playing";
             artist = "SoundCloud / Telegram";
         }
+        layoutPlayer();
+        lyricTitle.setText(title);
+        lyricArtist.setText(artist);
         titleView.setText(title);
         artistView.setText(artist);
 
-        String trackKey = title + "|" + artist + "|" + durationMs;
+        MessageObject song = currentSong();
+        String source = scCurrentTrack != null ? "sc:" + scCurrentTrack.id
+                : song != null ? song.getDialogId() + ":" + song.getId() : "idle";
+        String trackKey = source + "|" + title + "|" + artist + "|" + durationMs;
         if (trackKey.equals(lastTrackKey)) {
             return;
         }
         lastTrackKey = trackKey;
+        if (lyricMotion != null) lyricMotion.cancel();
+        manualScrollUntil = 0;
+        lyricsScroll.scrollTo(0,0);
 
-        if (localCover != null) {
+        if (!hasTrack) {
+            applyCoverAndPalette(null);
+            activeLyricIndex = highlighted = -1;
+            currentLyrics = null;
+            renderLyrics();
+            return;
+        }
+        if (localCover != null && !localCover.isRecycled()) {
             applyCoverAndPalette(localCover);
         } else {
             applyCoverAndPalette(null);
             final String expectedKey = trackKey;
             MotionCoverController.resolveCover(directArtUrl, title, artist, (bmp, top, bot) -> {
                 if (!expectedKey.equals(lastTrackKey) || getParentActivity() == null) return;
-                applyCoverAndPalette(bmp);
+                applyCoverAndPalette(bmp, new int[]{top, bot});
             });
         }
 
-        activeLyricIndex = -1;
+        if (foreground && currentTab == TAB_PLAYER && MokaUi.motionEnabled()) {
+            vinylView.animate().cancel();
+            vinylView.setScaleX(.94f);
+            vinylView.setScaleY(.94f);
+            vinylView.animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(MokaUi.OPEN).start();
+        }
+        activeLyricIndex = highlighted = -1;
+        currentLyrics = null;
         renderLyricsLoading();
         final String expectedKey = trackKey;
         LyricsRepository.fetch(title, artist, durationMs, lyrics -> {
             if (!expectedKey.equals(lastTrackKey) || getParentActivity() == null) return;
             currentLyrics = lyrics;
             renderLyrics();
+            if (foreground && (currentTab == TAB_LYRICS || dualPane())) updateProgressUi();
         });
     }
 
     private void applyCoverAndPalette(Bitmap bmp) {
+        applyCoverAndPalette(bmp, null);
+    }
+
+    private void applyCoverAndPalette(Bitmap bmp, int[] palette) {
         if (vinylView != null) {
             vinylView.setCover(bmp);
         }
-        if (dynamicBgView != null) {
-            if (MokagramSettings.get("player.cover_colors", true) && MokagramSettings.get("player.dynamic_background", true) && bmp != null) {
-                int[] cols = MotionCoverController.extractColors(bmp);
-                dynamicBgView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cols));
-            } else {
-                dynamicBgView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff1f2232, 0xff0d0e14}));
-            }
+        if (rootLayout == null) return;
+        boolean tint = bmp != null && !bmp.isRecycled() && MokagramSettings.get("player.cover_colors", true)
+                && MokagramSettings.get("player.dynamic_background", true);
+        if (bmp != null && !bmp.isRecycled()) lyricArt.setImageBitmap(bmp);
+        else lyricArt.setImageResource(R.drawable.bot_music);
+        // Mokagram: use the same opaque tint for the header, tabs and transport.
+        // Never stretch the artwork across the page, even during cover transitions.
+        int target = CANVAS;
+        if (tint) {
+            int[] colors = palette != null ? palette : MotionCoverController.extractColors(bmp);
+            int mix = androidx.core.graphics.ColorUtils.blendARGB(colors[0], colors[1], .45f);
+            target = androidx.core.graphics.ColorUtils.blendARGB(CANVAS, mix, .58f);
         }
+        if (colorFade != null) colorFade.cancel();
+        if (target == backdrop) return;
+        if (foreground && rootLayout.isLaidOut() && MokaUi.motionEnabled()) {
+            colorFade = android.animation.ValueAnimator.ofArgb(backdrop, target);
+            colorFade.setDuration(330);
+            colorFade.setInterpolator(MokaUi.OPEN);
+            colorFade.addUpdateListener(a -> paintBackdrop((int) a.getAnimatedValue()));
+            colorFade.start();
+        } else {
+            paintBackdrop(target);
+        }
+    }
+
+    private void paintBackdrop(int color) {
+        backdrop = color;
+        rootLayout.setBackgroundColor(color);
+        actionBar.setBackgroundColor(color);
     }
 
     private void updateProgressUi() {
@@ -456,15 +895,15 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         long durMs = 0;
         boolean playing = false;
 
-        if (scCurrentTrack != null && scPlayer != null) {
+        if (scCurrentTrack != null) {
             playing = scPlaying;
             durMs = scPrepared ? Math.max(0, scPlayer.getDuration()) : Math.max(0, scCurrentTrack.durationMs);
             posMs = scPrepared ? Math.max(0, scPlayer.getCurrentPosition()) : 0;
         } else {
-            MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+            MessageObject msg = currentSong();
             if (msg != null) {
                 playing = !MediaController.getInstance().isMessagePaused();
-                durMs = Math.max(0L, (long) msg.getDuration() * 1000L);
+                durMs = Math.max(0L, Math.round(msg.getDuration() * 1000.0));
                 if (msg.audioProgressSec > 0 || msg.audioProgress > 0f) {
                     posMs = msg.audioProgress > 0f && durMs > 0
                         ? Math.round(msg.audioProgress * durMs)
@@ -473,20 +912,35 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             }
         }
 
+        boolean animate = foreground && playing && (android.os.Build.VERSION.SDK_INT < 26
+                || android.animation.ValueAnimator.areAnimatorsEnabled());
         if (vinylView != null) {
-            vinylView.setSpinning(playing && MokagramSettings.get("player.vinyl", true));
+            vinylView.setSpinning(animate && (currentTab == TAB_PLAYER || dualPane()) && MokagramSettings.get("player.vinyl", true));
         }
         float frac = durMs > 0 ? Math.max(0f, Math.min(1f, posMs / (float) durMs)) : 0f;
+        if (playerMeter != null) {
+            playerMeter.setVisibility(hasTrack && scCurrentTrack == null ? View.VISIBLE : View.GONE);
+            playerMeter.setPlaying(animate && (currentTab == TAB_PLAYER || dualPane()) && scCurrentTrack == null);
+        }
         if (seekView != null) {
-            seekView.updateState(frac, playing && MokagramSettings.get("player.expressive_seek", true));
+            seekView.updateState(frac, animate && MokagramSettings.get("player.expressive_seek", true));
         }
-        if (playPauseBtn != null) {
-            playPauseBtn.setText(playing ? "⏸" : "▶");
+        if (playPauseBtn != null && (displayedPlaying == null || displayedPlaying != playing)) {
+            transportIcon.setPause(playing, displayedPlaying != null);
+            displayedPlaying = playing;
+            playPauseBtn.setContentDescription(LocaleController.getString(
+                    playing ? R.string.AccActionPause : R.string.AccActionPlay));
         }
-        if (timeLeftView != null) timeLeftView.setText(formatMs(posMs));
-        if (timeRightView != null) timeRightView.setText(formatMs(durMs));
+        if (timeLeftView != null && shownSecond != posMs / 1000) {
+            shownSecond = posMs / 1000;
+            timeLeftView.setText(formatMs(posMs));
+        }
+        if (timeRightView != null && shownDuration != durMs / 1000) {
+            shownDuration = durMs / 1000;
+            timeRightView.setText(formatMs(durMs));
+        }
 
-        if (currentLyrics != null && currentLyrics.synced && !currentLyrics.lines.isEmpty()) {
+        if ((currentTab == TAB_LYRICS || dualPane()) && currentLyrics != null && currentLyrics.synced && !currentLyrics.lines.isEmpty()) {
             int nextIdx = LrcParser.findActiveLineIndex(currentLyrics.lines, posMs);
             if (nextIdx != activeLyricIndex) {
                 activeLyricIndex = nextIdx;
@@ -496,6 +950,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     }
 
     private void togglePlayPause() {
+        if (scCurrentTrack != null && !scPrepared) return;
         if (scCurrentTrack != null && scPlayer != null && scPrepared) {
             if (scPlayer.isPlaying()) {
                 scPlayer.pause();
@@ -503,11 +958,13 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             } else {
                 scPlayer.start();
                 scPlaying = true;
+                handler.removeCallbacks(ticker);
+                handler.post(ticker);
             }
             updateProgressUi();
             return;
         }
-        MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+        MessageObject msg = currentSong();
         if (msg == null) return;
         if (MediaController.getInstance().isMessagePaused()) {
             MediaController.getInstance().playMessage(msg);
@@ -518,6 +975,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     }
 
     private void seekPlayback(float fraction) {
+        if (scCurrentTrack != null && !scPrepared) return;
         if (scCurrentTrack != null && scPlayer != null && scPrepared) {
             int dur = scPlayer.getDuration();
             if (dur > 0) {
@@ -526,7 +984,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             updateProgressUi();
             return;
         }
-        MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+        MessageObject msg = currentSong();
         if (msg != null) {
             MediaController.getInstance().seekToProgress(msg, fraction);
             updateProgressUi();
@@ -557,9 +1015,12 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
 
         if (currentLyrics == null || !currentLyrics.found || currentLyrics.lines.isEmpty()) {
             TextView tv = new TextView(ctx);
-            tv.setText(MokaUi.str(ctx, "MokaMusicLyricsEmpty"));
-            tv.setTextColor(0x99ffffff);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            tv.setText(MokaUi.str(ctx, hasTrack ? "MokaMusicLyricsEmpty" : "MokaMusicNothingPlaying"));
+            tv.setTextColor(0xcfffffff);
+            tv.setTypeface(AndroidUtilities.bold());
+            tv.setCompoundDrawables(null,glyph(ctx,R.drawable.outline_caption_24,34,0x99ffffff),null,null);
+            tv.setCompoundDrawablePadding(dp(12));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(0, dp(32), 0, 0);
             lyricsContainer.addView(tv);
@@ -570,15 +1031,21 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             final LrcParser.Line line = currentLyrics.lines.get(i);
             TextView tv = new TextView(ctx);
             tv.setText(TextUtils.isEmpty(line.text) ? "···" : line.text);
-            tv.setTextColor(currentLyrics.synced ? 0x80ffffff : 0xe6ffffff);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-            tv.setPadding(dp(8), dp(8), dp(8), dp(8));
+            tv.setTextColor(0xffffffff);
+            tv.setAlpha(currentLyrics.synced ? .43f : .91f);
+            tv.setTypeface(AndroidUtilities.bold());
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 23);
+            tv.setLineSpacing(dp(2),1f);
+            tv.setPadding(dp(6),dp(10),dp(6),dp(10));
+            tv.setPivotX(LocaleController.isRTL ? AndroidUtilities.displaySize.x - dp(60) : 0);
+            tv.setScaleX(.92f);
+            tv.setScaleY(.92f);
             if (currentLyrics.synced) {
                 tv.setOnClickListener(v -> {
                     if (scCurrentTrack != null && scPlayer != null && scPrepared) {
                         scPlayer.seekTo((int) line.timeMs);
-                    } else {
-                        MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
+                    } else if (scCurrentTrack == null) {
+                        MessageObject msg = currentSong();
                         if (msg != null) {
                             MediaController.getInstance().seekToProgressMs(msg, line.timeMs);
                         }
@@ -593,48 +1060,117 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     }
 
     private void highlightActiveLyric() {
-        for (int i = 0; i < lyricViews.size(); i++) {
+        int previous = highlighted;
+        highlighted = activeLyricIndex;
+        for (int pass = 0; pass < 2; pass++) {
+            int i = pass == 0 ? previous : highlighted;
+            if (i < 0 || i >= lyricViews.size() || (pass == 0 && previous == highlighted)) continue;
             TextView tv = lyricViews.get(i);
             boolean active = i == activeLyricIndex;
-            tv.setTextColor(active ? 0xffffffff : 0x77ffffff);
-            tv.setTypeface(active ? AndroidUtilities.bold() : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR));
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, active ? 20 : 17);
-            if (active && currentTab == TAB_LYRICS && lyricsScroll != null) {
-                int targetY = Math.max(0, tv.getTop() - lyricsScroll.getHeight() / 3);
-                lyricsScroll.smoothScrollTo(0, targetY);
+            float size = active ? 1f : .92f;
+            tv.animate().cancel();
+            if (foreground && (currentTab == TAB_LYRICS || dualPane()) && MokaUi.motionEnabled()) {
+                tv.animate().alpha(active ? 1f : .43f).scaleX(size).scaleY(size)
+                        .setDuration(320).setInterpolator(MokaUi.OPEN).start();
+            } else {
+                tv.setAlpha(active ? 1f : .43f);
+                tv.setScaleX(size);
+                tv.setScaleY(size);
+            }
+            if (active && (currentTab == TAB_LYRICS || dualPane()) && lyricsScroll != null) {
+                ScrollView scroll = lyricsScroll;
+                tv.post(() -> {
+                    if (!foreground || (currentTab != TAB_LYRICS && !dualPane()) || scroll != lyricsScroll
+                            || tv.getParent() != lyricsContainer || highlighted < 0
+                            || highlighted >= lyricViews.size() || lyricViews.get(highlighted) != tv) return;
+                    if (SystemClock.uptimeMillis() < manualScrollUntil) return;
+                    int goal = Math.max(0, tv.getTop() + tv.getHeight()/2 - scroll.getHeight()/4);
+                    if (lyricMotion != null) lyricMotion.cancel();
+                    if (!MokaUi.motionEnabled() || Math.abs(goal-scroll.getScrollY()) > scroll.getHeight()) {
+                        scroll.scrollTo(0,goal);
+                    } else {
+                        lyricMotion = android.animation.ValueAnimator.ofInt(scroll.getScrollY(),goal);
+                        lyricMotion.setDuration(440);
+                        lyricMotion.setInterpolator(MokaUi.OPEN);
+                        lyricMotion.addUpdateListener(a -> scroll.scrollTo(0,(int)a.getAnimatedValue()));
+                        lyricMotion.start();
+                    }
+                });
             }
         }
     }
 
     private void rebuildQueueList() {
-        if (queueContainer == null) return;
-        queueContainer.removeAllViews();
-        Context ctx = getContext();
-        if (ctx == null) return;
-        List<MessageObject> list = MediaController.getInstance().getPlaylist();
-        MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-        if (list == null || list.isEmpty()) {
-            TextView empty = new TextView(ctx);
-            empty.setText(MokaUi.str(ctx, "MokaMusicQueueEmpty"));
-            empty.setTextColor(0x99ffffff);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, dp(32), 0, 0);
-            queueContainer.addView(empty);
+        if (queueAdapter == null) return;
+        if (scCurrentTrack != null) {
+            queueAdapter.notifyDataSetChanged();
             return;
         }
+        MediaController media = MediaController.getInstance();
+        List<MessageObject> list = library != null ? library.list : media.mokaMusicQueue();
+        ArrayList<MessageObject> copy = new ArrayList<>(list.size());
         for (MessageObject item : list) {
-            boolean current = playing != null && item.getId() == playing.getId() && scCurrentTrack == null;
-            LinearLayout row = makeTrackRow(ctx, item.getMusicTitle(), item.getMusicAuthor(), formatMs(item.getDuration() * 1000L), current, v -> {
-                releaseSoundCloudPlayer();
-                MediaController.getInstance().playMessage(item);
-                selectTab(TAB_PLAYER);
-            });
-            queueContainer.addView(row);
+            if (item != null && item.currentAccount == currentAccount && item.isMusic()) copy.add(item);
+        }
+        if (library == null && !SharedConfig.playOrderReversed) java.util.Collections.reverse(copy);
+        queueAdapter.items = copy;
+        queueAdapter.notifyDataSetChanged();
+    }
+
+    private final class QueueAdapter extends android.widget.BaseAdapter {
+        List<MessageObject> items = java.util.Collections.emptyList();
+        @Override public int getCount() { return scCurrentTrack != null ? cloudQueue.size() : Math.max(1, items.size()); }
+        @Override public MessageObject getItem(int i) { return i >= 0 && i < items.size() ? items.get(i) : null; }
+        @Override public long getItemId(int i) { return i; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int i) { return scCurrentTrack == null && items.isEmpty() ? 0 : 1; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int i) { return scCurrentTrack != null || getItem(i) != null; }
+
+        @Override public View getView(int i, View recycled, android.view.ViewGroup parent) {
+            Context ctx = parent.getContext();
+            SoundCloudClient.Track cloud = scCurrentTrack != null && i < cloudQueue.size() ? cloudQueue.get(i) : null;
+            MessageObject item = getItem(i);
+            if (cloud == null && item == null) {
+                TextView empty = recycled == null ? new TextView(ctx) : (TextView) recycled;
+                empty.setText(library != null && library.loading ? LocaleController.getString(R.string.Loading)
+                        : MokaUi.str(ctx, library != null ? "MokaSavedMusicEmpty" : "MokaMusicQueueEmpty"));
+                empty.setTextColor(0xcfffffff);
+                empty.setTypeface(AndroidUtilities.bold());
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP,17);
+                empty.setCompoundDrawables(null,glyph(ctx,R.drawable.msg_list,34,0x99ffffff),null,null);
+                empty.setCompoundDrawablePadding(dp(12));
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(0, Math.max(dp(32),queueScroll.getHeight()/3),0,0);
+                return empty;
+            }
+            MessageObject now = currentSong();
+            boolean active = cloud != null ? cloud == scCurrentTrack : now != null && item.currentAccount == now.currentAccount
+                    && item.getDialogId() == now.getDialogId() && item.getId() == now.getId();
+            LinearLayout row = recycled == null ? makeTrackRow(ctx, "", "", "", false, null) : (LinearLayout) recycled;
+            if (recycled == null) {
+                row.setClickable(false);
+                row.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, -2));
+            }
+            TextView title = (TextView) row.getChildAt(0);
+            TextView artist = (TextView) row.getChildAt(1);
+            title.setText(cloud != null ? cloud.title : item.getMusicTitle());
+            title.setTypeface(active ? AndroidUtilities.bold() : AndroidUtilities.mokaRegular());
+            artist.setText(TextUtils.join("  •  ", new String[]{cloud != null ? cloud.artist : item.getMusicAuthor(), formatMs(cloud != null ? cloud.durationMs : Math.round(item.getDuration() * 1000.0))}));
+            row.setBackground(MokaUi.roundRect(active ? 0x33ffffff : 0x12ffffff, 14));
+            return row;
         }
     }
 
     private void runSoundCloudSearch(Context context) {
         String q = scSearchInput.getText() == null ? "" : scSearchInput.getText().toString().trim();
+        if (q.isEmpty()) {
+            scSearchInput.requestFocus();
+            AndroidUtilities.showKeyboard(scSearchInput);
+            return;
+        }
+        AndroidUtilities.hideKeyboard(scSearchInput);
+        int request = ++resultsRequest;
         scResultsContainer.removeAllViews();
         TextView loading = new TextView(context);
         loading.setText(LocaleController.getString(R.string.Loading));
@@ -642,7 +1178,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         loading.setPadding(dp(8), dp(16), dp(8), dp(8));
         scResultsContainer.addView(loading);
         SoundCloudClient.searchTracks(q, (tracks, err) -> {
-            if (getParentActivity() == null) return;
+            if (request != resultsRequest || getParentActivity() == null) return;
             renderSoundCloudTracks(context, tracks, err);
         });
     }
@@ -652,6 +1188,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             presentFragment(new SoundCloudLoginActivity(() -> loadSoundCloudLikes(context)));
             return;
         }
+        int request = ++resultsRequest;
         scResultsContainer.removeAllViews();
         TextView loading = new TextView(context);
         loading.setText(LocaleController.getString(R.string.Loading));
@@ -659,7 +1196,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         loading.setPadding(dp(8), dp(16), dp(8), dp(8));
         scResultsContainer.addView(loading);
         SoundCloudClient.loadMyLikes((tracks, err) -> {
-            if (getParentActivity() == null) return;
+            if (request != resultsRequest || getParentActivity() == null) return;
             renderSoundCloudTracks(context, tracks, err);
         });
     }
@@ -685,9 +1222,30 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         for (SoundCloudClient.Track track : tracks) {
             boolean active = scCurrentTrack != null && track.id.equals(scCurrentTrack.id);
             scResultsContainer.addView(makeTrackRow(context, track.title, track.artist, formatMs(track.durationMs), active, v -> {
+                cloudQueue = new ArrayList<>(tracks);
+                library = null;
                 playSoundCloudTrack(track);
                 selectTab(TAB_PLAYER);
             }));
+        }
+    }
+
+    private boolean skipCloud(int direction) {
+        int current = cloudQueue.indexOf(scCurrentTrack);
+        int next = current + direction;
+        if (current < 0 || next < 0 || next >= cloudQueue.size()) return false;
+        playSoundCloudTrack(cloudQueue.get(next));
+        return true;
+    }
+
+    private void streamFailed() {
+        releaseSoundCloudPlayer();
+        refreshTrackMetadata();
+        updateProgressUi();
+        if (currentTab == TAB_QUEUE) rebuildQueueList();
+        if (foreground && getContext() != null) {
+            android.widget.Toast.makeText(getContext(), MokaUi.str(getContext(), "MokaStreamFailed"),
+                    android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -696,11 +1254,19 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         if (tgMsg != null && !MediaController.getInstance().isMessagePaused()) {
             MediaController.getInstance().pauseMessage(tgMsg);
         }
+        releaseSoundCloudStreamOnly();
+        final int request = ++streamRequest;
         scCurrentTrack = track;
+        rebuildQueueList();
         lastTrackKey = "";
         refreshTrackMetadata();
+        updateProgressUi();
         SoundCloudClient.resolveStreamUrl(track, (streamUrl, err) -> {
-            if (getParentActivity() == null || err != null || TextUtils.isEmpty(streamUrl)) return;
+            if (request != streamRequest || getParentActivity() == null) return;
+            if (err != null || TextUtils.isEmpty(streamUrl)) {
+                streamFailed();
+                return;
+            }
             startSoundCloudMediaPlayer(streamUrl);
         });
     }
@@ -709,6 +1275,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         releaseSoundCloudStreamOnly();
         try {
             MediaPlayer mp = new MediaPlayer();
+            scPlayer = mp;
             mp.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -718,23 +1285,34 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
                 if (scPlayer != player) return;
                 scPrepared = true;
                 scPlaying = true;
+                handler.removeCallbacks(ticker);
+                handler.post(ticker);
                 player.start();
                 AudioFilterController.attachToSession(player.getAudioSessionId());
                 updateProgressUi();
             });
             mp.setOnCompletionListener(player -> {
+                if (scPlayer != player) return;
                 scPlaying = false;
+                if (MokagramSettings.get("player.autoplay_next", true) && skipCloud(1)) return;
                 updateProgressUi();
             });
+            mp.setOnErrorListener((player, what, extra) -> {
+                if (scPlayer == player) streamFailed();
+                return true;
+            });
             mp.prepareAsync();
-            scPlayer = mp;
         } catch (Exception ignored) {
+            streamFailed();
         }
     }
 
     private void releaseSoundCloudPlayer() {
         releaseSoundCloudStreamOnly();
+        ++streamRequest;
         scCurrentTrack = null;
+        cloudQueue = java.util.Collections.emptyList();
+        if (queueAdapter != null) queueAdapter.notifyDataSetChanged();
         lastTrackKey = "";
     }
 
@@ -772,15 +1350,16 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private void updateFilterLabel(Context ctx) {
         if (filterBtn == null || ctx == null) return;
         int idx = Math.max(0, Math.min(AudioFilterController.FILTER_CHOICE_RES.length - 1, MokagramSettings.getInt("player.audio_filter")));
-        filterBtn.setText("🎙 " + MokaUi.str(ctx, AudioFilterController.FILTER_CHOICE_RES[idx]));
+        filterBtn.setText(MokaUi.str(ctx, AudioFilterController.FILTER_CHOICE_RES[idx]));
     }
 
     private void updateScAuthButton(Context ctx) {
         if (scAuthBtn == null || ctx == null) return;
         if (SoundCloudClient.isSignedIn()) {
-            scAuthBtn.setText("☁️ " + SoundCloudClient.getUsername());
+            String user = SoundCloudClient.getUsername();
+            scAuthBtn.setText(TextUtils.isEmpty(user) ? MokaUi.str(ctx, "MokaSoundCloudLogin") : user);
         } else {
-            scAuthBtn.setText("☁️ " + MokaUi.str(ctx, "MokaSoundCloudLogin"));
+            scAuthBtn.setText(MokaUi.str(ctx, "MokaSoundCloudLogin"));
         }
     }
 
@@ -797,7 +1376,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         TextView t = new TextView(ctx);
         t.setText(TextUtils.isEmpty(title) ? "Unknown track" : title);
         t.setTextColor(0xffffffff);
-        t.setTypeface(active ? AndroidUtilities.bold() : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR));
+        t.setTypeface(active ? AndroidUtilities.bold() : AndroidUtilities.mokaRegular());
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -821,22 +1400,26 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(12), dp(6), dp(12), dp(6));
         tv.setBackground(MokaUi.roundRect(0x28ffffff, 16));
+        MokaUi.pressFeedback(tv);
         tv.setOnClickListener(onClick);
         return tv;
     }
 
-    private static TextView makeCircleBtn(Context ctx, String label, int sizeDp, int bgColor, View.OnClickListener onClick) {
-        TextView tv = new TextView(ctx);
-        tv.setText(label);
-        tv.setTextColor(0xffffffff);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp > 52 ? 22 : 18);
-        tv.setGravity(Gravity.CENTER);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(bgColor);
-        tv.setBackground(gd);
-        tv.setOnClickListener(onClick);
-        return tv;
+    static ImageView skipButton(Context context, boolean next, View.OnClickListener action) {
+        RLottieImageView icon = new RLottieImageView(context);
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        icon.setAnimation(R.raw.player_prev, 20, 20);
+        for (String layer : new String[]{"Triangle 3", "Triangle 4", "Rectangle 4"}) {
+            icon.setLayerColor(layer, 0xffffffff);
+        }
+        icon.setRotation(next ? 180f : 0f);
+        icon.setBackground(MokaUi.roundRect(0x22ffffff, 24));
+        icon.setContentDescription(LocaleController.getString(next ? R.string.Next : R.string.AccDescrPrevious));
+        icon.setOnClickListener(v -> {
+            icon.playAnimation();
+            action.onClick(v);
+        });
+        return icon;
     }
 
     private static String formatMs(long ms) {
@@ -857,7 +1440,27 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         VinylCoverView(Context ctx) {
             super(ctx);
             groovePaint.setStyle(Paint.Style.STROKE);
-            groovePaint.setStrokeWidth(dp(1));
+            groovePaint.setStrokeWidth(Math.max(1f, dp(1) * 0.5f));
+            note = ctx.getDrawable(R.drawable.msg_voice_headphones).mutate();
+            note.setColorFilter(0xbfffffff, android.graphics.PorterDuff.Mode.SRC_IN);
+        }
+
+        private RadialGradient disc;
+        private android.graphics.SweepGradient reflection;
+        private final android.graphics.drawable.Drawable note;
+
+        private static float radius(int w, int h) {
+            return Math.min(dp(344), Math.min(w, h)) * 0.47f;
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            super.onSizeChanged(w, h, oldW, oldH);
+            reflection = new android.graphics.SweepGradient(w / 2f, h / 2f,
+                    new int[]{0x00ffffff, 0x28ffffff, 0x00ffffff, 0x00ffffff, 0x1bffffff, 0x00ffffff},
+                    new float[]{0f, .16f, .29f, .54f, .66f, 1f});
+            disc = new RadialGradient(w / 2f, h / 2f, Math.max(1f, radius(w, h)),
+                    new int[]{0xff303033, 0xff19191c, 0xff09090b}, null, Shader.TileMode.CLAMP);
         }
 
         void setCover(Bitmap bmp) {
@@ -877,7 +1480,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         protected void onDraw(Canvas canvas) {
             int w = getWidth();
             int h = getHeight();
-            float r = Math.min(w, h) * 0.48f;
+            float r = radius(w, h);
             float cx = w / 2f;
             float cy = h / 2f;
 
@@ -893,17 +1496,22 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             canvas.rotate(angleDeg, cx, cy);
 
             // Outer vinyl disc
-            paint.setShader(new RadialGradient(cx, cy, r, new int[]{0xff28282c, 0xff141418, 0xff09090b}, null, Shader.TileMode.CLAMP));
+            paint.setShader(disc);
             canvas.drawCircle(cx, cy, r, paint);
             paint.setShader(null);
 
-            for (float gr = r * 0.94f; gr > r * 0.62f; gr -= dp(5)) {
+            paint.setShader(reflection);
+            canvas.drawCircle(cx, cy, r, paint);
+            paint.setShader(null);
+            groovePaint.setColor(0x38ffffff);
+            canvas.drawCircle(cx, cy, r, groovePaint);
+            for (float gr = r * 0.96f; gr > r * 0.79f; gr -= dp(3)) {
                 groovePaint.setColor(0x22ffffff);
                 canvas.drawCircle(cx, cy, gr, groovePaint);
             }
 
             // Center label artwork
-            float artR = r * 0.60f;
+            float artR = r * 0.77f;
             if (coverShader != null && cover != null && !cover.isRecycled()) {
                 float s = (artR * 2f) / Math.min(cover.getWidth(), cover.getHeight());
                 shaderMatrix.reset();
@@ -914,15 +1522,20 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
                 canvas.drawCircle(cx, cy, artR, paint);
                 paint.setShader(null);
             } else {
-                paint.setColor(0xff3b3e54);
+                paint.setColor(0xff303033);
                 canvas.drawCircle(cx, cy, artR, paint);
+                canvas.restore();
+                int half = Math.round(artR * .32f);
+                note.setBounds((int) cx - half, (int) cy - half, (int) cx + half, (int) cy + half);
+                note.draw(canvas);
+                return;
             }
 
             // Center spindle hole
             paint.setColor(0xff101116);
-            canvas.drawCircle(cx, cy, dp(8), paint);
+            canvas.drawCircle(cx, cy, dp(5), paint);
             groovePaint.setColor(0x55ffffff);
-            canvas.drawCircle(cx, cy, dp(8), groovePaint);
+            canvas.drawCircle(cx, cy, dp(5), groovePaint);
 
             canvas.restore();
         }
@@ -934,8 +1547,10 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         }
 
         private float progress = 0f;
+        private boolean dragging;
+        private float playback;
         private boolean wavy = false;
-        private float phase = 0f;
+        private long waveStart;
         private OnSeekListener listener;
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -957,7 +1572,9 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         }
 
         void updateState(float p, boolean useWave) {
-            progress = Math.max(0f, Math.min(1f, p));
+            playback = Math.max(0f, Math.min(1f, p));
+            if (wavy == useWave && (dragging || progress == playback)) return;
+            if (!dragging) progress = playback;
             wavy = useWave;
             invalidate();
         }
@@ -965,16 +1582,21 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
-                float frac = Math.max(0f, Math.min(1f, event.getX() / Math.max(1f, getWidth())));
-                progress = frac;
-                invalidate();
-                if (action == MotionEvent.ACTION_UP && listener != null) {
-                    listener.onSeek(frac);
-                }
-                return true;
+            if (action == MotionEvent.ACTION_DOWN) {
+                dragging = true;
+                getParent().requestDisallowInterceptTouchEvent(true);
             }
-            return super.onTouchEvent(event);
+            if (!dragging) return false;
+            float inset = dp(6);
+            float fraction = (event.getX() - inset) / Math.max(1f, getWidth() - 2 * inset);
+            progress = action == MotionEvent.ACTION_CANCEL ? playback : Math.max(0f, Math.min(1f, fraction));
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                dragging = false;
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if (action == MotionEvent.ACTION_UP && listener != null) listener.onSeek(progress);
+            }
+            invalidate();
+            return true;
         }
 
         @Override
@@ -988,14 +1610,27 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             canvas.drawLine(thumbX, cy, right, cy, trackPaint);
 
             if (wavy) {
-                phase = (phase + 0.16f) % 6.283f;
+                long now = SystemClock.uptimeMillis();
+                if (waveStart == 0) waveStart = now;
+                float phase = ((now - waveStart) % 1200L) * (6.283185f / 1200f);
                 wavePath.rewind();
                 wavePath.moveTo(left, cy);
                 float amp = dp(3);
-                for (float x = left; x <= thumbX; x += dp(3)) {
-                    float y = cy + (float) Math.sin((x - left) * 0.08f - phase) * amp;
+                // Rotate a unit vector by one sample instead of evaluating sin for every point.
+                float flat = dp(5), ramp = dp(14);
+                double step = amp * Math.PI * 2 / dp(32);
+                double ds = Math.sin(step), dc = Math.cos(step);
+                double sin = -Math.sin(phase), cos = Math.cos(phase);
+                for (float x = left; x <= thumbX; x += amp) {
+                    float edge = Math.min(x - left, thumbX - x);
+                    float u = Math.max(0f, Math.min(1f, (edge - flat) / ramp));
+                    float y = cy + (float) sin * amp * u * u * (3f - 2f * u);
                     wavePath.lineTo(x, y);
+                    double next = sin * dc + cos * ds;
+                    cos = cos * dc - sin * ds;
+                    sin = next;
                 }
+                wavePath.lineTo(thumbX, cy);
                 canvas.drawPath(wavePath, activePaint);
                 postInvalidateOnAnimation();
             } else {

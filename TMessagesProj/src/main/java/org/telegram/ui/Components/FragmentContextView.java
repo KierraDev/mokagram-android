@@ -164,6 +164,14 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private int currentStyle = STYLE_NOT_SET;
     private String lastString;
     private boolean isMusic;
+    private org.telegram.ui.mokagram.MokaSongMeter mokaMeter;
+    private final org.telegram.messenger.mokagram.MokagramSettings.Listener mokaMusicSettings = key -> {
+        if ("player.island".equals(key) || "*".equals(key)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isAttachedToWindow() && currentStyle == STYLE_AUDIO_PLAYER) checkPlayer(true);
+            });
+        }
+    };
     private boolean supportsCalls = true;
     private AvatarsImageView avatars;
 
@@ -405,6 +413,19 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         selector = new View(context);
         frameLayout.addView(selector, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        // Mokagram: reserve the meter slot only for songs, never calls or voice notes.
+        mokaMeter = new org.telegram.ui.mokagram.MokaSongMeter(context);
+        mokaMeter.setVisibility(GONE);
+        mokaMeter.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        mokaMeter.setContentDescription(getString(R.string.MokaMusicIsland));
+        mokaMeter.setOpenHub(() -> {
+            if (fragment != null && currentStyle == STYLE_AUDIO_PLAYER && isMusic
+                    && !(fragment instanceof org.telegram.ui.mokagram.MokagramPlayerActivity)) {
+                org.telegram.ui.mokagram.MokagramPlayerActivity.open(fragment);
+            }
+        });
+        addView(mokaMeter, LayoutHelper.createFrame(46, 36, Gravity.TOP | Gravity.LEFT, 39, 0, 0, 0));
 
         playButton = new ImageView(context);
         playButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -764,12 +785,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
                 if (fragment != null && messageObject != null) {
                     if (messageObject.isMusic()) {
-                        final Activity activity = AndroidUtilities.findActivity(getContext());
-                        if (activity instanceof LaunchActivity) {
-                            new AudioPlayerAlert(activity, resourcesProvider).show();
-                        } else if (AndroidUtilities.isContextSafe(LaunchActivity.instance)) {
-                            new AudioPlayerAlert(LaunchActivity.instance, resourcesProvider).show();
-                        }
+                        org.telegram.ui.mokagram.MokagramPlayerActivity.open(fragment);
                     } else {
                         long dialogId = 0;
                         if (chatActivity != null) {
@@ -1172,6 +1188,10 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         }
         currentStyle = style;
+        if (style != STYLE_AUDIO_PLAYER && mokaMeter != null) {
+            mokaMeter.setPlaying(false);
+            mokaMeter.setVisibility(GONE);
+        }
         frameLayout.setWillNotDraw(currentStyle != STYLE_INACTIVE_GROUP_CALL);
         if (style != STYLE_INACTIVE_GROUP_CALL) {
             notifyButtonEnabled = false;
@@ -1383,6 +1403,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
     @Override
     protected void onDetachedFromWindow() {
+        org.telegram.messenger.mokagram.MokagramSettings.removeListener(mokaMusicSettings);
         super.onDetachedFromWindow();
         if (animatorSet != null) {
             animatorSet.cancel();
@@ -1433,6 +1454,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (!isLocation) org.telegram.messenger.mokagram.MokagramSettings.addListener(mokaMusicSettings);
         removeObservers();
 
         if (isLocation) {
@@ -1832,6 +1854,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         boolean wasVisible = visible;
         if (messageObject == null || messageObject.getId() == 0 || messageObject.isVideo()) {
             lastMessageObject = null;
+            if (mokaMeter != null) mokaMeter.setPlaying(false);
             boolean callAvailable = supportsCalls && VoIPService.getSharedInstance() != null && !VoIPService.getSharedInstance().isHangingUp() && VoIPService.getSharedInstance().getCallState() != VoIPService.STATE_WAITING_INCOMING && !GroupCallPip.isShowing();
             if (!isPlayingVoice() && !callAvailable && chatActivity != null && !GroupCallPip.isShowing()) {
                 ChatObject.Call call = chatActivity.getGroupCall();
@@ -1959,7 +1982,14 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 playPauseDrawable.setPause(true, !create);
                 playButton.setContentDescription(getString(R.string.AccActionPause));
             }
-            if (lastMessageObject != messageObject || prevStyle != STYLE_AUDIO_PLAYER) {
+            boolean meterVisible = messageObject.isMusic() && AndroidUtilities.displaySize.x >= dp(320)
+                    && org.telegram.messenger.mokagram.MokagramSettings.getBool("player.island");
+            boolean meterChanged = meterVisible != (mokaMeter.getVisibility() == VISIBLE);
+            mokaMeter.setVisibility(meterVisible ? VISIBLE : GONE);
+            mokaMeter.setPlaying(meterVisible && !MediaController.getInstance().isMessagePaused());
+            if (meterChanged || lastMessageObject != messageObject || prevStyle != STYLE_AUDIO_PLAYER) {
+                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36,
+                        Gravity.LEFT | Gravity.TOP, meterVisible ? 92 : 37, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 lastMessageObject = messageObject;
                 SpannableStringBuilder stringBuilder;
                 if (lastMessageObject.isVoice() || lastMessageObject.isRoundVideo()) {
