@@ -1724,7 +1724,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             currentAnimation = null;
         }
         if (animationRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+            removeCallbacks(animationRunnable);
             animationRunnable = null;
         }
         setAlpha(1.0f);
@@ -1821,7 +1821,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
         }
-        AndroidUtilities.runOnUIThread(animationRunnable = new Runnable() {
+        // Mokagram: advance once per display frame, even on high refresh rate panels.
+        postOnAnimation(animationRunnable = new Runnable() {
             @Override
             public void run() {
                 if (animationRunnable != this) {
@@ -1835,12 +1836,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 long dt = newTime - lastFrameTime;
                 if (dt > 40 && first) {
                     dt = 0;
-                } else if (dt > 18) {
-                    dt = 18;
                 }
                 lastFrameTime = newTime;
-                float duration = preview && open ? 190.0f : 150.0f;
-                animationProgress += dt / duration;
+                float duration = preview && open ? 230f : (open ? 255f : 205f);
+                animationProgress = org.telegram.ui.mokagram.MokaUi.motionEnabled()
+                        ? animationProgress + Math.max(0, dt) / duration : 1f;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
                 }
@@ -1882,7 +1882,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
                     }
                 } else {
-                    interpolated = decelerateInterpolator.getInterpolation(animationProgress);
+                    interpolated = (open ? org.telegram.ui.mokagram.MokaUi.OPEN
+                            : org.telegram.ui.mokagram.MokaUi.CLOSE).getInterpolation(animationProgress);
                 }
                 if (open) {
                     float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);

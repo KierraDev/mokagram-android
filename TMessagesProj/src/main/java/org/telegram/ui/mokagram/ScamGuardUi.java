@@ -42,7 +42,7 @@ public final class ScamGuardUi {
         if (msg.isOutOwner()) {
             return false;
         }
-        long fromId = msg.getFromId();
+        long fromId = msg.getFromChatId();
         int acc = msg.currentAccount;
         if (fromId > 0) {
             TLRPC.User u = MessagesController.getInstance(acc).getUser(fromId);
@@ -90,7 +90,7 @@ public final class ScamGuardUi {
             return "";
         }
         boolean isService = msg.messageOwner.action != null;
-        long fromId = msg.getFromId();
+        long fromId = msg.getFromChatId();
         boolean isBot = false;
         boolean isVerified = false;
         boolean isStranger = true;

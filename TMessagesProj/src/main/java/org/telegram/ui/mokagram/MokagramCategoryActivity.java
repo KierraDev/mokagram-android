@@ -26,7 +26,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.mokagram.MokagramPresetCodec;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.messenger.mokagram.MokagramSettingsRegistry;
-import org.telegram.messenger.mokagram.PackIcons;
 import org.telegram.messenger.mokagram.PrivacyLockController;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -58,11 +57,14 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
     private final String categoryId;
     private String searchQuery = "";
     private final Map<String, Integer> sectionPositions = new LinkedHashMap<>();
-    private final Runnable packListener = () -> {
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(false);
-        }
+    private final Runnable refreshRows = () -> {
+        if (listView != null && listView.adapter != null) listView.adapter.update(false);
     };
+
+    private void requestRefresh() {
+        AndroidUtilities.cancelRunOnUIThread(refreshRows);
+        AndroidUtilities.runOnUIThread(refreshRows, 16);
+    }
 
     public MokagramCategoryActivity(String categoryId) {
         this(categoryId, "");
@@ -76,27 +78,25 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
     @Override
     public boolean onFragmentCreate() {
         MokagramSettings.addListener(this);
-        PackIcons.getInstance().addListener(packListener);
-        PackIcons.getInstance().ensure(currentAccount);
         return super.onFragmentCreate();
     }
 
     @Override
     public void onFragmentDestroy() {
         MokagramSettings.removeListener(this);
-        PackIcons.getInstance().removeListener(packListener);
+        AndroidUtilities.cancelRunOnUIThread(refreshRows);
         super.onFragmentDestroy();
     }
 
     @Override
     public void onSettingChanged(String key) {
-        if (listView != null && listView.adapter != null) {
-            AndroidUtilities.runOnUIThread(() -> {
-                if (listView != null && listView.adapter != null) {
-                    listView.adapter.update(true);
-                }
-            });
-        }
+        requestRefresh();
+    }
+
+    @Override
+    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationStart(isOpen, backward);
+        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
     }
 
     @Override
@@ -113,19 +113,22 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                 @Override
                 public void onSearchCollapse() {
                     searchQuery = "";
-                    listView.adapter.update(true);
+                    requestRefresh();
                 }
 
                 @Override
                 public void onTextChanged(EditText editText) {
-                    searchQuery = editText.getText() != null ? editText.getText().toString() : "";
-                    listView.adapter.update(true);
+                    searchQuery = editText.getText().toString();
+                    AndroidUtilities.cancelRunOnUIThread(refreshRows);
+                    AndroidUtilities.runOnUIThread(refreshRows, searchQuery.isEmpty() ? 0 : 110);
                 }
             });
         searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
         if (!TextUtils.isEmpty(searchQuery)) {
+            // Opening the field dispatches an empty text change before the initial query.
+            String initial = searchQuery;
             searchItem.openSearch(false);
-            searchItem.setSearchFieldText(searchQuery, false);
+            searchItem.setSearchFieldText(initial, false);
         }
         return root;
     }
@@ -141,8 +144,19 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         Context ctx = getContext();
         sectionPositions.clear();
 
+        if (MokagramSettingsRegistry.CAT_TOOLS.equals(categoryId) && TextUtils.isEmpty(searchQuery)) {
+            items.add(UItem.asButton(-9105, R.drawable.outline_attach_camera_24, MokaUi.str(ctx, "MokaShotPreview")));
+        }
+
         if (MokagramSettingsRegistry.CAT_LOOK.equals(categoryId) && TextUtils.isEmpty(searchQuery)) {
             items.add(UItem.asCustomShadow(makeLookChipsBar(ctx)));
+            items.add(UItem.asButton(-9103, R.drawable.msg_photoeditor, MokaUi.str(ctx, "MokaLocalCover")));
+            long owner = getUserConfig().getClientUserId();
+            items.add(UItem.asButton(-9106, R.drawable.msg_photos, MokaUi.str(ctx,
+                    BannerSync.enabled(owner) ? "MokaCloudOn" : "MokaCloudOff")));
+            if (MokaAppearance.local(owner).isFile())
+                items.add(UItem.asButton(-9107,R.drawable.msg_mini_upload,MokaUi.str(ctx,"MokaPublishCover")));
+            items.add(UItem.asButton(-9104, R.drawable.msg_payment_card, MokaUi.str(ctx, "MokaCardTheme")));
         }
 
         List<MokagramSettingsRegistry.Entry> rawEntries = MokagramSettingsRegistry.entriesForCategory(categoryId);
@@ -157,7 +171,8 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                 String t = MokaUi.str(ctx, entry.titleRes).toLowerCase(Locale.ROOT);
                 String d = MokaUi.str(ctx, entry.descriptionRes).toLowerCase(Locale.ROOT);
                 String k = entry.key.toLowerCase(Locale.ROOT);
-                if (!t.contains(q) && !d.contains(q) && !k.contains(q)) {
+                String section = MokaUi.str(ctx, entry.sectionTitleRes).toLowerCase(Locale.ROOT);
+                if (!t.contains(q) && !d.contains(q) && !k.contains(q) && !section.contains(q)) {
                     continue;
                 }
             }
@@ -178,7 +193,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             boolean canResetSection = MokagramSettings.isSectionChanged(categoryId, sec.getKey());
             header.bind(MokaUi.str(ctx, headEntry.sectionTitleRes), canResetSection, v -> {
                 MokagramSettings.resetSection(categoryId, sec.getKey());
-                listView.adapter.update(true);
+                requestRefresh();
             });
             items.add(UItem.asCustom(header));
 
@@ -213,7 +228,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                     if (entry.requiresRestart) {
                         MokaUi.scheduleRestartPrompt(this);
                     }
-                    listView.adapter.update(true);
+                    requestRefresh();
                 }, v -> handleEntryClick(entry));
                 items.add(UItem.asCustom(cell));
             }
@@ -249,10 +264,17 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         chip.setPadding(dp(14), dp(6), dp(14), dp(6));
         chip.setMinimumHeight(dp(32));
         chip.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), bg, Theme.multAlpha(black, 0.15f)));
+        MokaUi.pressFeedback(chip);
         chip.setOnClickListener(v -> {
             Integer pos = sectionPositions.get(targetSection);
             if (pos != null && listView != null) {
-                listView.smoothScrollToPosition(pos);
+                if (listView.getLayoutManager() == null) return;
+                androidx.recyclerview.widget.LinearSmoothScroller scroller =
+                        new androidx.recyclerview.widget.LinearSmoothScroller(ctx) {
+                    @Override protected int getVerticalSnapPreference() { return SNAP_TO_START; }
+                };
+                scroller.setTargetPosition(pos);
+                listView.getLayoutManager().startSmoothScroll(scroller);
             }
         });
         row.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32, 0, 0, 8, 0));
@@ -276,7 +298,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                 if (entry.requiresRestart) {
                     MokaUi.scheduleRestartPrompt(this);
                 }
-                listView.adapter.update(true);
+                requestRefresh();
                 break;
             case CHOICE:
                 showChoiceDialog(entry);
@@ -293,7 +315,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                         if (entry.requiresRestart) {
                             MokaUi.scheduleRestartPrompt(this);
                         }
-                        listView.adapter.update(true);
+                        requestRefresh();
                     }
                 );
                 break;
@@ -312,9 +334,9 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         if ("ghost.schedule_label".equals(key)) {
             showGhostScheduleDialog();
         } else if ("ghost.exceptions_ui".equals(key)) {
-            MokaGhostExceptionsDialog.show(this, () -> listView.adapter.update(true));
+            MokaGhostExceptionsDialog.show(this, this::requestRefresh);
         } else if ("privacy.lock_all".equals(key)) {
-            MokaPrivacyLockDialog.show(this, () -> listView.adapter.update(true));
+            MokaPrivacyLockDialog.show(this, this::requestRefresh);
         } else if ("snippets.manage".equals(key)) {
             presentFragment(new SnippetsManagerActivity());
         } else if ("commands.aliases_ui".equals(key)) {
@@ -332,9 +354,9 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         } else if ("passcode.fake_manage".equals(key)) {
             presentFragment(new FakePasscodeActivity());
         } else if ("player.open_hub".equals(key)) {
-            presentFragment(new MokagramPlayerActivity());
+            MokagramPlayerActivity.open(this);
         } else if ("player.eq_ui".equals(key)) {
-            AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> listView.adapter.update(true));
+            AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, this::requestRefresh);
         } else if ("soundcloud.account".equals(key)) {
             if (org.telegram.messenger.mokagram.SoundCloudClient.isSignedIn()) {
                 Context ctx = getParentActivity();
@@ -345,13 +367,13 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
                         .setNeutralButton(MokaUi.str(ctx, "MokaSoundCloudLogout"), (d, w) -> {
                             org.telegram.messenger.mokagram.SoundCloudClient.clearSession();
                             android.webkit.CookieManager.getInstance().removeAllCookies(null);
-                            listView.adapter.update(true);
+                            requestRefresh();
                         })
                         .setPositiveButton(LocaleController.getString(R.string.OK), null)
                         .show();
                 }
             } else {
-                presentFragment(new SoundCloudLoginActivity(() -> listView.adapter.update(true)));
+                presentFragment(new SoundCloudLoginActivity(this::requestRefresh));
             }
         } else if ("update.check".equals(key)) {
             org.telegram.messenger.mokagram.MokagramUpdater.check(this);
@@ -364,6 +386,24 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         }
     }
 
+    private CharSequence shapeLabel(Context context, String label, int shape, boolean selected) {
+        final int size = dp(22);
+        android.graphics.Bitmap mask = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        int color = selected ? MokaUi.accentColor(resourceProvider)
+                : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider);
+        paint.setColor(color);
+        new android.graphics.Canvas(mask).drawPath(AvatarShapeRenderer.getPath(shape, 1, 1, size - 2, size - 2), paint);
+        android.text.SpannableString text = new android.text.SpannableString("\uFFFC   " + label);
+        text.setSpan(new android.text.style.ImageSpan(context, mask, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM),
+                0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (selected) {
+            text.setSpan(new android.text.style.ForegroundColorSpan(color), 1, text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return text;
+    }
+
     private void showChoiceDialog(MokagramSettingsRegistry.Entry entry) {
         Context ctx = getParentActivity();
         if (ctx == null || entry.choiceRes.length == 0) {
@@ -371,7 +411,9 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         }
         CharSequence[] labels = new CharSequence[entry.choiceRes.length];
         for (int i = 0; i < entry.choiceRes.length; i++) {
-            labels[i] = MokaUi.str(ctx, entry.choiceRes[i]);
+            String label = MokaUi.str(ctx, entry.choiceRes[i]);
+            labels[i] = entry.key.startsWith("look.avatar_shape_")
+                    ? shapeLabel(ctx, label, i, i == MokagramSettings.getInt(entry.key)) : label;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(ctx, resourceProvider);
         builder.setTitle(MokaUi.str(ctx, entry.titleRes));
@@ -391,7 +433,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             if (entry.requiresRestart) {
                 MokaUi.scheduleRestartPrompt(this);
             }
-            listView.adapter.update(true);
+            requestRefresh();
         });
         builder.show();
     }
@@ -417,7 +459,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             if (entry.requiresRestart) {
                 MokaUi.scheduleRestartPrompt(this);
             }
-            listView.adapter.update(true);
+            requestRefresh();
         });
         builder.show();
     }
@@ -483,7 +525,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             for (int i = 0; i < keys.length; i++) {
                 MokagramSettings.setBool(keys[i], checked[i]);
             }
-            listView.adapter.update(true);
+            requestRefresh();
         });
         builder.show();
     }
@@ -499,7 +541,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             int to = MokagramSettings.minute("ghost.schedule_to", 7 * 60);
             new TimePickerDialog(act, (p2, h2, m2) -> {
                 MokagramSettings.setMinute("ghost.schedule_to", h2 * 60 + m2);
-                listView.adapter.update(true);
+                requestRefresh();
             }, to / 60, to % 60, true).show();
         }, from / 60, from % 60, true).show();
     }
@@ -540,7 +582,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton(MokaUi.str(ctx, "MokaReset"), (d, w) -> {
             MokagramSettings.resetAll();
-            listView.adapter.update(true);
+            requestRefresh();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, MokaUi.str(ctx, "MokaResetAllDone")).show();
         });
         builder.show();
@@ -553,7 +595,9 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             return;
         }
         Uri uri = data.getData();
-        if (requestCode == REQ_EXPORT_MOKASET) {
+        if (requestCode == 9103) {
+            saveCover(uri);
+        } else if (requestCode == REQ_EXPORT_MOKASET) {
             try (OutputStream out = getParentActivity().getContentResolver().openOutputStream(uri)) {
                 if (out != null) {
                     out.write(MokagramSettings.exportMokaset().getBytes(StandardCharsets.UTF_8));
@@ -608,7 +652,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton(MokaUi.str(ctx, "MokaImportApply"), (d, w) -> {
             MokagramSettings.importMokaset(json);
-            listView.adapter.update(true);
+            requestRefresh();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, MokaUi.str(ctx, "MokaImportDone")).show();
         });
         builder.show();
@@ -629,6 +673,57 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == -9105) {
+            presentFragment(MokagramQuoteActivity.sample(currentAccount, getContext()));
+            return;
+        }
+        Context c = getContext();
+        if (item.id == -9106 || item.id == -9107) {
+            long owner = getUserConfig().getClientUserId();
+            boolean publish = item.id == -9107;
+            if (!publish && BannerSync.enabled(owner)) {
+                BannerSync.enable(owner,false);
+                listView.adapter.update(true);
+                return;
+            }
+            showDialog(new AlertDialog.Builder(c).setTitle(MokaUi.str(c,publish ? "MokaPublishCover":"MokaCloudOff"))
+                    .setMessage(MokaUi.str(c,publish ? "MokaPublishAsk":"MokaCloudAsk"))
+                    .setPositiveButton(LocaleController.getString(R.string.OK),(d,i) -> {
+                        if (getUserConfig().getClientUserId()!=owner) return;
+                        if (publish) BannerSync.publish(owner,MokaAppearance.local(owner),ok ->
+                                android.widget.Toast.makeText(c,MokaUi.str(c,ok ? "MokaPublished":"MokaUploadFailed"),1).show());
+                        else { BannerSync.enable(owner,true); listView.adapter.update(true); }
+                    }).setNegativeButton(LocaleController.getString(R.string.Cancel),null).create());
+            return;
+        }
+        if (item.id == -9103) {
+            showDialog(new AlertDialog.Builder(c).setTitle(MokaUi.str(c, "MokaLocalCover"))
+                    .setItems(new String[]{MokaUi.str(c, "MokaCoverFile"), MokaUi.str(c, "MokaCoverReset")}, (dialog, index) -> {
+                        if (index == 0) {
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/mp4"}), 9103);
+                        } else saveCover(null);
+                    }).create());
+        } else if (item.id == -9104) {
+            showDialog(new AlertDialog.Builder(c).setTitle(MokaUi.str(c, "MokaCardTheme"))
+                    .setItems(new String[]{MokaUi.str(c, "MokaStockCard"), MokaUi.str(c, "MokaGraphiteCard"),
+                            MokaUi.str(c, "MokaJadeCard"), MokaUi.str(c, "MokaCopperCard")}, (dialog, index) -> {
+                        MokaAppearance.selectCard(getUserConfig().getClientUserId(), index);
+                        showSaved(true);
+                    }).create());
+        }
+    }
+
+    private void saveCover(Uri uri) {
+        MokaAppearance.save(getUserConfig().getClientUserId(), uri, this::showSaved);
+    }
+
+    private void showSaved(boolean ok) {
+        if (ok && listView != null) listView.adapter.update(true);
+        if (getParentActivity() != null && fragmentView != null) {
+            android.widget.Toast.makeText(getContext(), MokaUi.str(getContext(), ok ? "MokaLookSaved" : "MokaCoverError"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override

@@ -23,9 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.messenger.mokagram.MokagramSettingsRegistry;
-import org.telegram.messenger.mokagram.PackIcons;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Switch;
 
@@ -36,10 +34,6 @@ import java.util.Locale;
  */
 public final class MokaSettingRowCell extends LinearLayout {
     private final Theme.ResourcesProvider resourcesProvider;
-    private final FrameLayout iconPlate;
-    private final BackupImageView emojiIcon;
-    private final TextView emojiFallback;
-
     private final LinearLayout textColumn;
     private final LinearLayout titleLine;
     private final TextView titleView;
@@ -60,22 +54,13 @@ public final class MokaSettingRowCell extends LinearLayout {
         super(context);
         this.resourcesProvider = resourcesProvider;
         setOrientation(VERTICAL);
-        setPadding(dp(16), dp(11), dp(14), dp(11));
+        setMinimumHeight(dp(52));
+        setPadding(dp(16), dp(12), dp(16), dp(12));
+        MokaUi.pressFeedback(this);
 
         LinearLayout topRow = new LinearLayout(context);
         topRow.setOrientation(HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        iconPlate = new FrameLayout(context);
-        emojiIcon = new BackupImageView(context);
-        emojiIcon.setAspectFit(true);
-        emojiFallback = new TextView(context);
-        emojiFallback.setGravity(Gravity.CENTER);
-        emojiFallback.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        emojiFallback.setTextColor(0xffffffff);
-        iconPlate.addView(emojiFallback, LayoutHelper.createFrame(30, 30, Gravity.CENTER));
-        iconPlate.addView(emojiIcon, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
-        topRow.addView(iconPlate, LayoutHelper.createLinear(30, 30, 0, 0, 12, 0));
 
         textColumn = new LinearLayout(context);
         textColumn.setOrientation(VERTICAL);
@@ -85,7 +70,7 @@ public final class MokaSettingRowCell extends LinearLayout {
         titleLine.setGravity(Gravity.CENTER_VERTICAL);
 
         titleView = new TextView(context);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         titleView.setTypeface(AndroidUtilities.bold());
         titleLine.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
@@ -99,16 +84,16 @@ public final class MokaSettingRowCell extends LinearLayout {
         textColumn.addView(titleLine, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         descView = new TextView(context);
-        descView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        descView.setMaxLines(2);
-        descView.setEllipsize(TextUtils.TruncateAt.END);
+        descView.setTypeface(AndroidUtilities.mokaRegular());
+        descView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        descView.setLineSpacing(dp(2), 1f);
         textColumn.addView(descView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
         exampleSlot = new FrameLayout(context);
         exampleSlot.setVisibility(View.GONE);
         textColumn.addView(exampleSlot, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
 
-        topRow.addView(textColumn, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
+        topRow.addView(textColumn, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 14, 0));
 
         resetButton = new ImageView(context);
         resetButton.setImageResource(R.drawable.msg_reset);
@@ -117,7 +102,12 @@ public final class MokaSettingRowCell extends LinearLayout {
         topRow.addView(resetButton, LayoutHelper.createLinear(32, 32, 0, 0, 4, 0));
 
         valueView = new TextView(context);
+        valueView.setTypeface(AndroidUtilities.mokaRegular());
         valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        valueView.setFontFeatureSettings("tnum, lnum");
+        valueView.setMaxWidth(dp(94));
+        valueView.setMaxLines(2);
+        valueView.setEllipsize(TextUtils.TruncateAt.END);
         valueView.setVisibility(View.GONE);
         topRow.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
 
@@ -141,8 +131,10 @@ public final class MokaSettingRowCell extends LinearLayout {
         addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         seekBar = new SeekBar(context);
+        seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(MokaUi.accentColor(resourcesProvider)));
+        seekBar.setThumbTintList(android.content.res.ColorStateList.valueOf(MokaUi.accentColor(resourcesProvider)));
         seekBar.setVisibility(View.GONE);
-        addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 40, 8, 4, 0));
+        addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
         updateColors();
     }
@@ -174,7 +166,8 @@ public final class MokaSettingRowCell extends LinearLayout {
         setAlpha(enabled ? 1f : 0.48f);
 
         String titleText = MokaUi.str(ctx, entry.titleRes);
-        String descText = MokaUi.str(ctx, entry.descriptionRes);
+        String descText = entry.key.startsWith("look.avatar_shape_") && TextUtils.isEmpty(searchQuery)
+                ? "" : MokaUi.str(ctx, entry.descriptionRes);
         titleView.setText(highlightQuery(titleText, searchQuery));
         if (!TextUtils.isEmpty(descText)) {
             descView.setText(highlightQuery(descText, searchQuery));
@@ -196,18 +189,6 @@ public final class MokaSettingRowCell extends LinearLayout {
             exampleSlot.setVisibility(View.VISIBLE);
         } else {
             exampleSlot.setVisibility(View.GONE);
-        }
-
-        boolean hasEmoji = PackIcons.getInstance().bindAlt(emojiIcon, entry.altEmoji);
-        if (hasEmoji) {
-            emojiIcon.setVisibility(View.VISIBLE);
-            emojiFallback.setVisibility(View.GONE);
-            iconPlate.setBackground(null);
-        } else {
-            emojiIcon.setVisibility(View.GONE);
-            emojiFallback.setVisibility(View.VISIBLE);
-            emojiFallback.setText(TextUtils.isEmpty(entry.altEmoji) ? "•" : entry.altEmoji);
-            iconPlate.setBackground(MokaUi.roundRect(entry.plateColor, 8));
         }
 
         boolean changed = entry.availableOnAndroid && MokagramSettings.isChanged(entry.key);
@@ -265,22 +246,28 @@ public final class MokaSettingRowCell extends LinearLayout {
                 valueView.setVisibility(View.VISIBLE);
                 seekBar.setVisibility(View.VISIBLE);
                 seekBar.setEnabled(enabled);
+                seekBar.setOnSeekBarChangeListener(null);
                 seekBar.setMax(max - min);
                 seekBar.setProgress(Math.max(0, Math.min(max - min, val - min)));
                 seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                    private boolean dragging;
+
+                    private void save(int next) {
+                        if (!enabled || currentEntry != entry || next == MokagramSettings.getInt(entry.key)) return;
+                        MokagramSettings.setInt(entry.key, next);
+                        if (onChanged != null) onChanged.run();
+                    }
+
                     @Override
                     public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                        int newVal = min + progress;
-                        valueView.setText(String.valueOf(newVal));
-                        if (fromUser && enabled) {
-                            MokagramSettings.setInt(entry.key, newVal);
-                            if (onChanged != null) {
-                                onChanged.run();
-                            }
-                        }
+                        valueView.setText(String.valueOf(min + progress));
+                        if (fromUser && !dragging) save(min + progress);
                     }
-                    @Override public void onStartTrackingTouch(SeekBar bar) {}
-                    @Override public void onStopTrackingTouch(SeekBar bar) {}
+                    @Override public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
+                    @Override public void onStopTrackingTouch(SeekBar bar) {
+                        dragging = false;
+                        save(min + bar.getProgress());
+                    }
                 });
                 break;
             }
@@ -288,7 +275,7 @@ public final class MokaSettingRowCell extends LinearLayout {
                 String val = overrideActionValue != null
                     ? overrideActionValue
                     : MokaUi.str(ctx, entry.defaultValue instanceof String ? (String) entry.defaultValue : "");
-                if (!TextUtils.isEmpty(val)) {
+                if (!TextUtils.isEmpty(val) && (overrideActionValue != null || !val.equals(MokaUi.str(ctx, "MokaOpen")))) {
                     valueView.setText(val);
                     valueView.setVisibility(View.VISIBLE);
                 }

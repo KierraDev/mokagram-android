@@ -44,6 +44,20 @@ public final class MokagramSettingsActivity extends UniversalFragment {
     private static final int ID_AUTHOR = 204;
 
     private String searchQuery = "";
+    private final Runnable updateResults = () -> {
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(false);
+            listView.scrollToPosition(0);
+        }
+    };
+
+    private void filter(String query) {
+        if (searchQuery.equals(query)) return;
+        searchQuery = query;
+        AndroidUtilities.cancelRunOnUIThread(updateResults);
+        AndroidUtilities.runOnUIThread(updateResults, query.isEmpty() ? 0 : 110);
+    }
+
     private final Runnable packListener = () -> {
         if (listView != null && listView.adapter != null) {
             listView.adapter.update(false);
@@ -59,8 +73,15 @@ public final class MokagramSettingsActivity extends UniversalFragment {
 
     @Override
     public void onFragmentDestroy() {
+        AndroidUtilities.cancelRunOnUIThread(updateResults);
         PackIcons.getInstance().removeListener(packListener);
         super.onFragmentDestroy();
+    }
+
+    @Override
+    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationStart(isOpen, backward);
+        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
     }
 
     @Override
@@ -75,14 +96,12 @@ public final class MokagramSettingsActivity extends UniversalFragment {
             .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
                 @Override
                 public void onSearchCollapse() {
-                    searchQuery = "";
-                    listView.adapter.update(true);
+                    filter("");
                 }
 
                 @Override
                 public void onTextChanged(EditText editText) {
-                    searchQuery = editText.getText() != null ? editText.getText().toString() : "";
-                    listView.adapter.update(true);
+                    filter(editText.getText().toString());
                 }
             });
         searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
@@ -113,7 +132,11 @@ public final class MokagramSettingsActivity extends UniversalFragment {
                         || sec.toLowerCase(Locale.ROOT).contains(q)
                         || entry.key.toLowerCase(Locale.ROOT).contains(q)) {
                     MokaSettingRowCell cell = new MokaSettingRowCell(ctx, resourceProvider);
-                    cell.bind(entry, searchQuery, null, () -> listView.adapter.update(false), v -> {
+                    cell.bind(entry, searchQuery, null, () -> {
+                        org.telegram.messenger.mokagram.MokagramAppearance.onSettingChanged(entry.key);
+                        if (entry.requiresRestart) MokaUi.scheduleRestartPrompt(this);
+                        listView.adapter.update(false);
+                    }, v -> {
                         presentFragment(new MokagramCategoryActivity(entry.category, searchQuery));
                     });
                     items.add(UItem.asCustom(cell));
@@ -126,6 +149,8 @@ public final class MokagramSettingsActivity extends UniversalFragment {
             return;
         }
 
+        items.add(UItem.asCustom(shortcuts(ctx)));
+        items.add(UItem.asShadow(null));
         MokagramSettingsRegistry.CategoryMeta important = MokagramSettingsRegistry.findCategory(MokagramSettingsRegistry.CAT_IMPORTANT);
         if (important != null) {
             items.add(UItem.asCustom(makeCategoryRow(ctx, important)));
@@ -135,6 +160,10 @@ public final class MokagramSettingsActivity extends UniversalFragment {
         for (MokagramSettingsRegistry.CategoryMeta cat : MokagramSettingsRegistry.categories()) {
             if (MokagramSettingsRegistry.CAT_IMPORTANT.equals(cat.id)) {
                 continue;
+            }
+            if (MokagramSettingsRegistry.CAT_PRIVACY.equals(cat.id)
+                    || MokagramSettingsRegistry.CAT_SYSTEM.equals(cat.id)) {
+                items.add(UItem.asShadow(null));
             }
             items.add(UItem.asCustom(makeCategoryRow(ctx, cat)));
         }
@@ -149,15 +178,52 @@ public final class MokagramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(LocaleController.getString(R.string.MokagramAttribution)));
     }
 
+    private View shortcuts(Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(6), dp(6), dp(6), dp(6));
+        row.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        shortcut(row, R.drawable.bot_music, "MokaMusicHubTitle", v -> MokagramPlayerActivity.open(this));
+        shortcut(row, R.drawable.msg_channel, "MokaFeedTitle", v -> presentFragment(new MokagramFeedActivity()));
+        shortcut(row, R.drawable.msg_theme, "MokaShortcutLook",
+                v -> presentFragment(new MokagramCategoryActivity(MokagramSettingsRegistry.CAT_LOOK)));
+        return row;
+    }
+
+    private void shortcut(LinearLayout row, int icon, String key, View.OnClickListener click) {
+        Context context = row.getContext();
+        TextView button = new TextView(context);
+        button.setGravity(Gravity.CENTER);
+        button.setText(MokaUi.str(context, key));
+        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        button.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+        button.setTypeface(AndroidUtilities.bold());
+        button.setMaxLines(2);
+        button.setEllipsize(TextUtils.TruncateAt.END);
+        button.setPadding(dp(3), dp(10), dp(3), dp(8));
+        android.graphics.drawable.Drawable glyph = context.getDrawable(icon).mutate();
+        glyph.setColorFilter(MokaUi.accentColor(resourceProvider), android.graphics.PorterDuff.Mode.SRC_IN);
+        glyph.setBounds(0, 0, dp(24), dp(24));
+        button.setCompoundDrawables(null, glyph, null, null);
+        button.setCompoundDrawablePadding(dp(5));
+        button.setBackground(MokaUi.roundRect(Theme.multAlpha(button.getCurrentTextColor(), .055f), 14));
+        button.setOnClickListener(click);
+        MokaUi.pressFeedback(button);
+        row.addView(button, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 2, 0, 2, 0));
+    }
+
     private View makeCategoryRow(Context ctx, MokagramSettingsRegistry.CategoryMeta cat) {
         return makeIconRow(
             ctx,
             MokaUi.str(ctx, cat.titleRes),
             cat.altEmoji,
+            cat.id,
             cat.accentColor,
             !cat.availableOnAndroid ? MokaUi.str(ctx, "MokaComingSoon") : null,
             v -> {
-                if (MokagramSettingsRegistry.CAT_IMPORTANT.equals(cat.id)) {
+                if (MokagramSettingsRegistry.CAT_PLUGINS.equals(cat.id)) {
+                    presentFragment(new MokaPluginsActivity());
+                } else if (MokagramSettingsRegistry.CAT_IMPORTANT.equals(cat.id)) {
                     presentFragment(new MokagramImportantActivity());
                 } else {
                     presentFragment(new MokagramCategoryActivity(cat.id));
@@ -167,30 +233,45 @@ public final class MokagramSettingsActivity extends UniversalFragment {
     }
 
     private View makeLinkRow(Context ctx, int id, String title, String emoji, int color, String url) {
-        return makeIconRow(ctx, title, emoji, color, null, v -> Browser.openUrl(getParentActivity(), url));
+        return makeIconRow(ctx, title, emoji, String.valueOf(id), color, null, v -> Browser.openUrl(getParentActivity(), url));
     }
 
     private View makeIconRow(
             Context ctx,
             String title,
             String altEmoji,
+            String iconKey,
             int plateColor,
             String badge,
             View.OnClickListener onClick) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(14), dp(12));
+        row.setPadding(dp(16), dp(11), dp(14), dp(11));
+        row.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
         FrameLayout plate = new FrameLayout(ctx);
         BackupImageView emojiView = new BackupImageView(ctx);
         emojiView.setAspectFit(true);
-        TextView fallback = new TextView(ctx);
-        fallback.setText(altEmoji);
-        fallback.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        fallback.setTextColor(0xffffffff);
-        fallback.setGravity(Gravity.CENTER);
-        plate.addView(fallback, LayoutHelper.createFrame(30, 30, Gravity.CENTER));
+        ImageView fallback = new ImageView(ctx);
+        int icon;
+        switch (iconKey) {
+            case "important": icon = R.drawable.msg_info; break;
+            case "plugins": icon = R.drawable.msg_bot; break;
+            case "look": icon = R.drawable.msg_theme; break;
+            case "privacy": icon = R.drawable.menu_privacy; break;
+            case "security": icon = R.drawable.msg_secret; break;
+            case "history": icon = R.drawable.msg_delete; break;
+            case "chats": icon = R.drawable.msg_message; break;
+            case "music": icon = R.drawable.bot_music; break;
+            case "system": icon = R.drawable.msg_settings; break;
+            case "tools": icon = R.drawable.msg_edit; break;
+            case "commands": icon = R.drawable.menu_reply; break;
+            default: icon = R.drawable.msg_link;
+        }
+        fallback.setImageResource(icon);
+        fallback.setColorFilter(0xffffffff);
+        plate.addView(fallback, LayoutHelper.createFrame(20, 20, Gravity.CENTER));
         plate.addView(emojiView, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
         if (PackIcons.getInstance().bindAlt(emojiView, altEmoji)) {
             emojiView.setVisibility(View.VISIBLE);
@@ -204,8 +285,8 @@ public final class MokagramSettingsActivity extends UniversalFragment {
 
         TextView tv = new TextView(ctx);
         tv.setText(title);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        tv.setTypeface(AndroidUtilities.bold());
+        tv.setTypeface(AndroidUtilities.mokaRegular());
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
         row.addView(tv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
@@ -222,10 +303,12 @@ public final class MokagramSettingsActivity extends UniversalFragment {
         }
 
         ImageView chevron = new ImageView(ctx);
+        chevron.setScaleX(LocaleController.isRTL ? -1f : 1f);
         chevron.setImageResource(R.drawable.msg_arrowright);
         chevron.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
         row.addView(chevron, LayoutHelper.createLinear(20, 20));
 
+        MokaUi.pressFeedback(row);
         row.setOnClickListener(onClick);
         return row;
     }

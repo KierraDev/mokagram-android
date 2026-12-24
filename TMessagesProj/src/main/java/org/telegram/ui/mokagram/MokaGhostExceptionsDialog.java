@@ -114,7 +114,7 @@ public final class MokaGhostExceptionsDialog {
                 }
             }
             if (avatar.getImageReceiver().getDrawable() == null) {
-                ad.setTitle(title);
+                ad.setInfo(dialogId, title, null);
                 avatar.setImageDrawable(ad);
             }
             row.addView(avatar, LayoutHelper.createLinear(36, 36, 0, 0, 12, 0));

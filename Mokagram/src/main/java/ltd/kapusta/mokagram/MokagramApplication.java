@@ -18,6 +18,13 @@ public final class MokagramApplication extends ApplicationLoader {
     public void onCreate() {
         super.onCreate();
         installFont();
+        org.telegram.messenger.mokagram.MokaPlugins.engine = (source, command, argument, locale, settings) -> {
+            if (!com.chaquo.python.Python.isStarted()) {
+                com.chaquo.python.Python.start(new com.chaquo.python.android.AndroidPlatform(this));
+            }
+            return com.chaquo.python.Python.getInstance().getModule("moka_runtime")
+                    .callAttr("dispatch", source, command, argument, locale, settings).toString();
+        };
         org.telegram.messenger.mokagram.Badges.start();
     }
 

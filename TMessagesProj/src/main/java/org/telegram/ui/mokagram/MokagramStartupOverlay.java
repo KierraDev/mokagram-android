@@ -23,12 +23,13 @@ import org.telegram.messenger.mokagram.MokagramSettings;
  * Startup logo fade-in/fade-out overlay matching Desktop fx.startup.enabled.
  */
 public final class MokagramStartupOverlay extends View implements Choreographer.FrameCallback {
-    private static final long DURATION_MS = 900L;
+    private static final long DURATION_MS = 620L;
+    private static boolean shown;
 
     private final Drawable logo;
     private final Paint bgPaint = new Paint();
     private final Path clipPath = new Path();
-    private final long startMs;
+    private long startMs;
 
     private MokagramStartupOverlay(Context context) {
         super(context);
@@ -47,18 +48,26 @@ public final class MokagramStartupOverlay extends View implements Choreographer.
         }
         logo = d;
         bgPaint.setColor(Color.rgb(0x1c, 0x1c, 0x1c));
-        startMs = SystemClock.uptimeMillis();
-        Choreographer.getInstance().postFrameCallback(this);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        Choreographer.getInstance().removeFrameCallback(this);
+        super.onDetachedFromWindow();
     }
 
     public static void playIfEnabled(ViewGroup host) {
-        if (host == null || !MokagramSettings.getBool("fx.startup.enabled")) {
+        if (shown || host == null || !MokaUi.motionEnabled() || !MokagramSettings.get("fx.startup.enabled", true)) {
             return;
         }
         MokagramStartupOverlay overlay = new MokagramStartupOverlay(host.getContext());
         host.addView(overlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        overlay.bringToFront();
+        shown = true;
+        androidx.core.view.OneShotPreDrawListener.add(host, () -> {
+            overlay.bringToFront();
+            overlay.startMs = SystemClock.uptimeMillis();
+            Choreographer.getInstance().postFrameCallback(overlay);
+        });
     }
 
     @Override
@@ -77,7 +86,7 @@ public final class MokagramStartupOverlay extends View implements Choreographer.
     @Override
     protected void onDraw(Canvas canvas) {
         float t = Math.max(0f, Math.min(1f, (SystemClock.uptimeMillis() - startMs) / (float) DURATION_MS));
-        float appear = easeOutCubic(Math.min(1f, t / 0.35f));
+        float appear = .85f + .15f * MokaUi.OPEN.getInterpolation(Math.min(1f, t / .35f));
         float fade = 1f - easeOutCubic(Math.max(0f, (t - 0.35f) / 0.65f));
         bgPaint.setAlpha((int) (255 * fade));
         canvas.drawRect(0, 0, getWidth(), getHeight(), bgPaint);

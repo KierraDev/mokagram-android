@@ -30,6 +30,12 @@ import java.util.Locale;
  * Manager UI for custom quick command aliases ("rm = del") and command reference.
  */
 public final class CommandAliasesActivity extends UniversalFragment {
+    @Override
+    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationStart(isOpen, backward);
+        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
+    }
+
     private static final int ID_ADD = 1;
     private static final int ID_ALIAS = 2;
 
@@ -73,6 +79,11 @@ public final class CommandAliasesActivity extends UniversalFragment {
         }
     }
 
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
     private void showAddDialog() {
         Context ctx = getParentActivity();
         if (ctx == null) {
@@ -114,14 +125,15 @@ public final class CommandAliasesActivity extends UniversalFragment {
             while (alias.startsWith(".")) {
                 alias = alias.substring(1);
             }
-            if (TextUtils.isEmpty(alias) || alias.contains(" ") || alias.contains("=")) {
+            final String cleanAlias = alias;
+            if (TextUtils.isEmpty(cleanAlias) || cleanAlias.contains(" ") || cleanAlias.contains("=")) {
                 BulletinFactory.of(this).createErrorBulletin(MokaUi.str(ctx, "MokaAliasInvalid")).show();
                 return;
             }
             List<QuickCommandsParser.AliasEntry> current = new ArrayList<>(
                     QuickCommandsParser.parseAliases(MokagramSettings.getString("commands.aliases")));
-            current.removeIf(e -> e.alias.equals(alias));
-            current.add(new QuickCommandsParser.AliasEntry(alias, targetCommand));
+            current.removeIf(e -> e.alias.equals(cleanAlias));
+            current.add(new QuickCommandsParser.AliasEntry(cleanAlias, targetCommand));
             MokagramSettings.setString("commands.aliases", QuickCommandsParser.serializeAliases(current));
             listView.adapter.update(true);
         });

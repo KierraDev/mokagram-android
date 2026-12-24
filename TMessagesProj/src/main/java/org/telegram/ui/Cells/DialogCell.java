@@ -4028,7 +4028,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isSelected) {
             rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
             rect.offset(0, -translateY + collapseOffset);
-            canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            // Mokagram: inset selection, retaining the swipe geometry.
+            if (translationX == 0 && rightFragmentOpenedProgress == 0) {
+                rect.inset(dp(4), dp(2));
+                canvas.drawRoundRect(rect, dp(18), dp(18), Theme.dialogs_tabletSeletedPaint);
+            } else {
+                canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            }
         }
 
         canvas.save();
@@ -4155,7 +4161,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     canvas.restore();
                 }
                 if (customDialog == null && !isForumCell() && isDialogCell && currentDialogId != 0 && !LocaleController.isRTL && nameLayout.getLineCount() == 1) { // Mokagram: local tag pill
-                    String mokaTag = org.telegram.messenger.mokagram.MokaNotesStore.getTag(currentDialogId);
+                    String mokaTag = org.telegram.messenger.mokagram.MokaNotesStore.tagForDraw(currentDialogId);
                     if (!mokaTag.isEmpty()) {
                         float tagLeft = nameLeft + nameLayout.getLineRight(0) + nameAdditionalsForChannelSubscriber + dp(6);
                         float tagMaxRight = nameLeft + nameWidth + nameAdditionalsForChannelSubscriber - dp(4);

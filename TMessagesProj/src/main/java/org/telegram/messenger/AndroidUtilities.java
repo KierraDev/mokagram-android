@@ -259,12 +259,20 @@ public class AndroidUtilities {
     public static ThreadLocal<byte[]> readBufferLocal = new ThreadLocal<>();
     public static ThreadLocal<byte[]> bufferLocal = new ThreadLocal<>();
 
+    // Mokagram: use the same text face for the chat list, messages and composer.
+    public static Typeface mokaRegular() {
+        Typeface face = getTypeface("fonts/AdwaitaSans-Regular.ttf");
+        return face != null ? face : Typeface.DEFAULT;
+    }
+
     public static Typeface bold() {
         if (mediumTypeface == null) {
             if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
-                mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
+                mediumTypeface = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                        ? Typeface.create(mokaRegular(), 600, false)
+                        : getTypeface(TYPEFACE_ROBOTO_MEDIUM);
             }
         }
         return mediumTypeface;

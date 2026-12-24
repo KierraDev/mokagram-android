@@ -3522,6 +3522,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 logoDrawable.setColorFilter(getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(org.telegram.messenger.ApplicationLoader.applicationContext.getString(R.string.AppName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // Mokagram: use the same launcher mark as the startup overlay.
+                Drawable mark = context.getApplicationInfo().loadIcon(context.getPackageManager()).mutate();
+                mark.setBounds(0, 0, dp(20), dp(20));
+                ssb.insert(0, "  ");
+                ssb.setSpan(new ImageSpan(mark), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 actionBar.setTitle(ssb, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
@@ -13801,6 +13806,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        // Mokagram: open music even before playback has started.
+        io.add(R.drawable.bot_music, org.telegram.ui.mokagram.MokaUi.str(getContext(), "MokaMusicHubTitle"),
+                () -> org.telegram.ui.mokagram.MokagramPlayerActivity.open(this));
         io.add(R.drawable.msg_channel, org.telegram.ui.mokagram.MokaUi.str(getContext(), "MokaFeedTitle"), () -> { // Mokagram: channel feed
             presentFragment(new org.telegram.ui.mokagram.MokagramFeedActivity());
         });

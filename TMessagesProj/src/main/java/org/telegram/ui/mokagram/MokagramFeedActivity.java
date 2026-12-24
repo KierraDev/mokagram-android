@@ -81,7 +81,18 @@ public final class MokagramFeedActivity extends BaseFragment {
     private List<MokagramFeedStore.Category> categories = new ArrayList<>();
     private int selectedIdx = 0;
     private final List<FeedPost> posts = new ArrayList<>();
-    private int pendingFetches = 0;
+    private int feedGuid;
+
+    private void cancelFeed() {
+        if (feedGuid != 0) getConnectionsManager().cancelRequestsForGuid(feedGuid);
+        feedGuid = 0;
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        cancelFeed();
+        super.onFragmentDestroy();
+    }
 
     private LinearLayout chipsRow;
     private RecyclerListView listView;
@@ -163,7 +174,7 @@ public final class MokagramFeedActivity extends BaseFragment {
         if (categories.isEmpty()) {
             MokagramFeedStore.Category def = new MokagramFeedStore.Category(UUID.randomUUID().toString(), MokaUi.str(ctx, "MokaFeedAllChannels"));
             MessagesController mc = MessagesController.getInstance(currentAccount);
-            for (TLRPC.Dialog d : mc.allDialogs) {
+            for (TLRPC.Dialog d : mc.getDialogs(0)) {
                 if (d.id < 0) {
                     TLRPC.Chat chat = mc.getChat(-d.id);
                     if (chat != null && ChatObject.isChannelAndNotMegaGroup(chat)) {
@@ -214,6 +225,7 @@ public final class MokagramFeedActivity extends BaseFragment {
     }
 
     private void loadFeed() {
+        cancelFeed();
         posts.clear();
         adapter.notifyDataSetChanged();
         if (selectedIdx < 0 || selectedIdx >= categories.size()) {
@@ -227,45 +239,69 @@ public final class MokagramFeedActivity extends BaseFragment {
         }
         emptyView.setVisibility(View.VISIBLE);
         emptyView.setText(LocaleController.getString(R.string.Loading));
-        pendingFetches = sources.size();
-        MessagesController mc = MessagesController.getInstance(currentAccount);
+        feedGuid = ConnectionsManager.generateClassGuid();
+        new FeedLoad(feedGuid, new ArrayList<>(sources)).start();
+    }
 
-        for (long did : sources) {
-            TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
-            req.peer = mc.getInputPeer(did);
-            req.limit = 15;
-            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
-                List<FeedPost> batch = new ArrayList<>();
-                if (res instanceof TLRPC.messages_Messages) {
-                    TLRPC.messages_Messages msgs = (TLRPC.messages_Messages) res;
-                    mc.putUsers(msgs.users, false);
-                    mc.putChats(msgs.chats, false);
-                    TLRPC.Chat ch = mc.getChat(-did);
-                    String title = ch != null ? ch.title : String.valueOf(did);
-                    for (TLRPC.Message m : msgs.messages) {
-                        if (m instanceof TLRPC.TL_messageService) {
-                            continue;
-                        }
-                        String body = m.message != null ? m.message.trim() : "";
-                        if (body.isEmpty() && m.media != null) {
-                            body = "[" + MokaUi.str(getContext(), "MokaFeedMedia") + "]";
-                        }
-                        if (body.isEmpty()) {
-                            continue;
-                        }
-                        batch.add(new FeedPost(did, m.id, m.date, title, body, m.views));
-                    }
-                }
-                AndroidUtilities.runOnUIThread(() -> {
-                    posts.addAll(batch);
-                    pendingFetches--;
-                    if (pendingFetches <= 0) {
-                        Collections.sort(posts, (a, b) -> Integer.compare(b.date, a.date));
-                        adapter.notifyDataSetChanged();
-                        updateEmptyState();
-                    }
+    // Only the active category can publish a result. Bound the number of outstanding requests.
+    private final class FeedLoad {
+        private final int guid;
+        private final List<Long> sources;
+        private final List<FeedPost> result = new ArrayList<>();
+        private int cursor, outstanding;
+
+        FeedLoad(int guid, List<Long> sources) {
+            this.guid = guid;
+            this.sources = sources;
+        }
+
+        void start() {
+            if (guid != feedGuid) return;
+            MessagesController mc = getMessagesController();
+            while (cursor < sources.size() && outstanding < 4) {
+                long did = sources.get(cursor++);
+                TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+                req.peer = mc.getInputPeer(did);
+                if (req.peer == null) continue;
+                req.limit = 15;
+                outstanding++;
+                int token = getConnectionsManager().sendRequest(req, (res, err) ->
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (guid != feedGuid) return;
+                            if (res instanceof TLRPC.messages_Messages) {
+                                append(did, (TLRPC.messages_Messages) res);
+                            }
+                            outstanding--;
+                            start();
+                        }));
+                getConnectionsManager().bindRequestToGuid(token, guid);
+            }
+            if (outstanding == 0) {
+                feedGuid = 0;
+                Collections.sort(result, (a, b) -> Integer.compare(b.date, a.date));
+                posts.addAll(result);
+                adapter.notifyDataSetChanged();
+                if (!posts.isEmpty()) listView.postOnAnimation(() -> {
+                    if (feedGuid == 0 && listView.isShown()) MokaUi.enterRows(listView);
                 });
-            });
+                updateEmptyState();
+            }
+        }
+
+        private void append(long did, TLRPC.messages_Messages msgs) {
+            MessagesController mc = getMessagesController();
+            mc.putUsers(msgs.users, false);
+            mc.putChats(msgs.chats, false);
+            TLRPC.Chat chat = mc.getChat(-did);
+            String title = chat != null ? chat.title : String.valueOf(did);
+            for (TLRPC.Message m : msgs.messages) {
+                if (m instanceof TLRPC.TL_messageService) continue;
+                String body = m.message != null ? m.message.trim() : "";
+                if (body.isEmpty() && m.media != null) {
+                    body = "[" + MokaUi.str(getContext(), "MokaFeedMedia") + "]";
+                }
+                if (!body.isEmpty()) result.add(new FeedPost(did, m.id, m.date, title, body, m.views));
+            }
         }
     }
 
@@ -339,7 +375,7 @@ public final class MokagramFeedActivity extends BaseFragment {
         MessagesController mc = MessagesController.getInstance(currentAccount);
         List<TLRPC.Chat> channels = new ArrayList<>();
         List<Long> dialogIds = new ArrayList<>();
-        for (TLRPC.Dialog d : mc.allDialogs) {
+        for (TLRPC.Dialog d : mc.getDialogs(0)) {
             if (d.id < 0) {
                 TLRPC.Chat ch = mc.getChat(-d.id);
                 if (ch != null && ChatObject.isChannelAndNotMegaGroup(ch)) {

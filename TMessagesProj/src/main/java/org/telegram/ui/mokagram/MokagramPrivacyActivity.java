@@ -16,6 +16,12 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 public final class MokagramPrivacyActivity extends UniversalFragment {
+    @Override
+    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationStart(isOpen, backward);
+        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
+    }
+
     private static final String[] KEYS = {
             "ghost.enabled", "ghost.read", "ghost.online", "ghost.typing", "ghost.stories",
             "ghost.offline_on_enable", "ghost.schedule", "ghost.sched_read", "ghost.sched_online",

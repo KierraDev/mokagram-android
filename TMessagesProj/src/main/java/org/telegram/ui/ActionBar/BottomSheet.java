@@ -210,8 +210,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     private int touchSlop;
     private boolean useFastDismiss;
-    public int openDuration = 400;
-    public Interpolator openInterpolator = CubicBezierInterpolator.EASE_OUT_QUINT;
+    // Mokagram: preserve custom sheet and keyboard transitions.
+    public int openDuration = 325;
+    public Interpolator openInterpolator = org.telegram.ui.mokagram.MokaUi.OPEN;
 
     private TextView titleView;
 
@@ -2064,8 +2065,8 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     currentSheetAnimation.setDuration(200);
                     currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
                 } else {
-                    currentSheetAnimation.setDuration(duration = 250);
-                    currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+                    currentSheetAnimation.setDuration(duration = 225);
+                    currentSheetAnimation.setInterpolator(org.telegram.ui.mokagram.MokaUi.CLOSE);
                 }
                 currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                     @Override

@@ -33,7 +33,8 @@ public final class MokaSectionHeaderCell extends LinearLayout {
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         titleView.setTypeface(AndroidUtilities.bold());
-        titleView.setSingleLine(true);
+        titleView.setMaxLines(2);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
         resetView = new TextView(context);
@@ -55,7 +56,7 @@ public final class MokaSectionHeaderCell extends LinearLayout {
     }
 
     public void bind(String title, boolean showReset, OnClickListener onReset) {
-        titleView.setText(title != null ? title.toUpperCase() : "");
+        titleView.setText(title != null ? title : "");
         resetView.setText(MokaUi.str(getContext(), "MokaReset"));
         resetView.setVisibility(showReset && onReset != null ? View.VISIBLE : View.GONE);
         resetView.setOnClickListener(onReset);

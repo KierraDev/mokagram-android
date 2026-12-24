@@ -39,6 +39,22 @@ import java.util.Map;
  * Shared Material 3 UI helpers matching Desktop design.md.
  */
 public final class MokaUi {
+    // Critically damped response, normalized so the end of each transition is exact.
+    public static final android.view.animation.Interpolator OPEN = spring(7.5);
+    public static final android.view.animation.Interpolator CLOSE = spring(6.0);
+
+    private static android.view.animation.Interpolator spring(double speed) {
+        double end = 1 - (1 + speed) * Math.exp(-speed);
+        return t -> {
+            if (t <= 0f || t >= 1f) return t <= 0f ? 0f : 1f;
+            double x = speed * t;
+            return (float) ((1 - (1 + x) * Math.exp(-x)) / end);
+        };
+    }
+
+    public static boolean motionEnabled() {
+        return android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
     public static final int OUTER_SIDE_DP = 14;
     public static final int CARD_RADIUS_DP = 22;
     public static final int DIALOG_RADIUS_DP = 28;
@@ -82,6 +98,50 @@ public final class MokaUi {
         return resKey;
     }
 
+    static void pressFeedback(View view) {
+        tactile(view);
+    }
+
+    static void tactile(View button) {
+        if (!motionEnabled()) return;
+        android.animation.StateListAnimator states = new android.animation.StateListAnimator();
+        for (int pass=0; pass<2; pass++) {
+            boolean pressed = pass==0;
+            float size=pressed ? .94f : 1f;
+            android.animation.ObjectAnimator scale=android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                    button,android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,size),
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,size));
+            scale.setDuration(pressed ? 95 : 300);
+            scale.setInterpolator(pressed ? CLOSE : new android.view.animation.OvershootInterpolator(1.45f));
+            states.addState(pressed ? new int[]{android.R.attr.state_pressed} : new int[]{}, scale);
+        }
+        button.setStateListAnimator(states);
+        states.jumpToCurrentState();
+    }
+
+    static void enterRowsAtLayout(android.view.ViewGroup list) {
+        if (list == null || !motionEnabled()) return;
+        androidx.core.view.OneShotPreDrawListener.add(list, () -> enterRows(list));
+    }
+
+    static void enterRows(android.view.ViewGroup list) {
+        if (list == null || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return;
+        for (int i = 0; i < Math.min(9, list.getChildCount()); i++) {
+            View row = list.getChildAt(i);
+            if (row.getVisibility() != View.VISIBLE || row.getAnimation() != null) continue;
+            android.view.animation.AnimationSet reveal = new android.view.animation.AnimationSet(true);
+            reveal.addAnimation(new android.view.animation.TranslateAnimation(0, 0, dp(12), 0));
+            reveal.addAnimation(new android.view.animation.ScaleAnimation(.986f,1f,.986f,1f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF,.5f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF,.5f));
+            reveal.addAnimation(new android.view.animation.AlphaAnimation(.68f, 1f));
+            reveal.setInterpolator(OPEN);
+            reveal.setStartOffset(10L * i);
+            reveal.setDuration(305);
+            row.startAnimation(reveal);
+        }
+    }
+
     public static int accentColor(Theme.ResourcesProvider rp) {
         int c = Theme.getColor(Theme.key_chats_actionBackground, rp);
         return Color.alpha(c) == 0 ? 0xff0a84ff : c;
@@ -96,6 +156,8 @@ public final class MokaUi {
 
     public static TextView makePillButton(Context context, String text, int style, Theme.ResourcesProvider rp) {
         TextView btn = new TextView(context);
+        tactile(btn);
+        btn.setIncludeFontPadding(false);
         btn.setText(text);
         btn.setGravity(Gravity.CENTER);
         btn.setTypeface(AndroidUtilities.bold());
@@ -369,7 +431,7 @@ public final class MokaUi {
         }
         pendingRestartRunnable = () -> {
             pendingRestartRunnable = null;
-            if (fragment.getParentActivity() == null || fragment.isFinishing()) {
+            if (fragment.getParentActivity() == null || fragment.getParentActivity().isFinishing() || fragment.getParentLayout() == null) {
                 return;
             }
             Context ctx = fragment.getParentActivity();

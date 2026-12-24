@@ -471,7 +471,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
         org.telegram.ui.mokagram.FpsOverlay.sync(frameLayout); // Mokagram: fps counter overlay
-        org.telegram.ui.mokagram.MokagramStartupOverlay.playIfEnabled(frameLayout); // Mokagram: startup logo overlay
+
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);
@@ -554,6 +554,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         });
         setupActionBarLayout();
+        if (savedInstanceState == null) {
+            org.telegram.ui.mokagram.MokagramStartupOverlay.playIfEnabled(frameLayout);
+        }
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
         actionBarLayout.setFragmentStack(mainFragmentsStack);
@@ -3100,8 +3103,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 isNew = false;
             } else if (showPlayer) {
                 if (!actionBarLayout.getFragmentStack().isEmpty()) {
-                    BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
-                    fragment.showDialog(new AudioPlayerAlert(this, null));
+                    org.telegram.ui.mokagram.MokagramPlayerActivity.open(getSafeLastFragment());
                 }
                 pushOpened = false;
             } else if (showLocations) {

@@ -1165,6 +1165,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
         return getMeasuredWidth() - (rightDrawableOutside && rightDrawable != null ? rightDrawable.getIntrinsicWidth() + drawablePadding : 0) - (rightDrawableOutside && rightDrawable2 != null ? rightDrawable2.getIntrinsicWidth() + drawablePadding : 0);
     }
 
+    // Mokagram: center the text itself even when verification/status icons are asymmetric.
+    public float mokaTitleSpan() {
+        return getPaint().measureText(getText().toString())
+                + (leftDrawable == null ? 0 : 2f * (leftDrawable.getIntrinsicWidth() + drawablePadding));
+    }
+
     public float getExactWidth() {
         return getPaint().measureText(getText().toString())
                 + getSideDrawablesSize()

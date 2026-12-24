@@ -56,12 +56,33 @@ public final class AvatarShapeRenderer {
         return AvatarShapes.PEER_NONE;
     }
 
-    public static int shapeForPeerType(int peerType) {
-        if (peerType < 0) {
-            return 0;
+    // Publish immutable snapshots. A background draw may overlap a preset import.
+    private static volatile int[] shapes;
+    static {
+        MokagramSettings.addListener(key -> {
+            if (key == null || "*".equals(key) || key.startsWith("look.avatar_shape_")) {
+                synchronized (AvatarShapeRenderer.class) {
+                    shapes = null;
+                }
+            }
+        });
+    }
+
+    private static synchronized int[] loadShapes() {
+        if (shapes == null) {
+            int[] values = new int[AvatarShapes.PEER_FORUM + 1];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = AvatarShapes.clampShape(MokagramSettings.getInt(AvatarShapes.settingKeyForPeerType(i)));
+            }
+            shapes = values;
         }
-        int val = MokagramSettings.getInt(AvatarShapes.settingKeyForPeerType(peerType));
-        return AvatarShapes.clampShape(val);
+        return shapes;
+    }
+
+    public static int shapeForPeerType(int peerType) {
+        if (peerType < 0 || peerType > AvatarShapes.PEER_FORUM) return 0;
+        int[] values = shapes;
+        return (values == null ? loadShapes() : values)[peerType];
     }
 
     public static Path getPath(int shape, RectF rect) {

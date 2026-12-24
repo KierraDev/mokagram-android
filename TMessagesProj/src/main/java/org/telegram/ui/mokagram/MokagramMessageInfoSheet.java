@@ -143,7 +143,7 @@ public final class MokagramMessageInfoSheet {
             } else {
                 authorSb.append(fromId);
             }
-            String reg = RegDateEstimator.estimate(fromId);
+            String reg = Badges.offlineRegDate(account, fromId, false);
             if (!TextUtils.isEmpty(reg)) {
                 authorSb.append(" · ").append(reg);
             }
