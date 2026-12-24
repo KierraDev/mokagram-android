@@ -245,6 +245,22 @@ public class ChatInputViewsContainer extends FrameLayout {
 
     /* Render */
 
+    // Mokagram: separate glass draws avoid clipping the text and the touch surface.
+    private org.telegram.ui.Components.ChatActivityEnterView composer;
+    private BlurredBackgroundDrawable attachment, send;
+    private boolean split;
+
+    public void setMokaControls(org.telegram.ui.Components.ChatActivityEnterView editor,
+                                BlurredBackgroundDrawable left, BlurredBackgroundDrawable right) {
+        composer = editor;
+        attachment = left;
+        send = right;
+        attachment.setPadding(dp(7));
+        send.setPadding(dp(7));
+        attachment.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        send.setRadius(dp(INPUT_BUBBLE_RADIUS));
+    }
+
     private final Rect tmpRect = new Rect();
     private final RectF tmpRectF = new RectF();
 
@@ -268,6 +284,21 @@ public class ChatInputViewsContainer extends FrameLayout {
         tmpRect.inset(0, -dp(7));
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
+        split = drawInputBackground && composer != null && composer.hasMokaComposer()
+                && inputBubbleHeightRound >= dp(44) - 1 && tmpRect.width() >= dp(300)
+                && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0;
+        if (split) {
+            int side = dp(44) + 2 * dp(7);
+            // Mokagram: a multiline draft grows upward. Both control circles stay on the last line.
+            int controlsTop = tmpRect.bottom - side;
+            attachment.setBounds(tmpRect.left, controlsTop, tmpRect.left + side, tmpRect.bottom);
+            send.setBounds(tmpRect.right - side, controlsTop, tmpRect.right, tmpRect.bottom);
+            attachment.setAlpha(blurredBackgroundDrawable.getAlpha());
+            send.setAlpha(blurredBackgroundDrawable.getAlpha());
+            attachment.draw(canvas);
+            send.draw(canvas);
+            tmpRect.inset(dp(49), 0);
+        }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
@@ -353,6 +384,8 @@ public class ChatInputViewsContainer extends FrameLayout {
             final int y = (int) event.getY();
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
+                || split && attachment.getAlpha() == 255
+                    && (attachment.getBounds().contains(x, y) || send.getBounds().contains(x, y))
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }

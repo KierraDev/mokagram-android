@@ -2674,6 +2674,22 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
+                // Mokagram: exchange layout slots, retaining the original button listeners.
+                boolean exchange = mokaAttachmentSlot() && getWidth() >= dp(286);
+                if (mokaSplitComposer && messageEditText != null) {
+                    int inset = dp(exchange ? 16 : 4);
+                    // Mokagram: the static hint draws at x=0 independently of EditText padding.
+                    messageEditText.hintLayoutOffset = LocaleController.isRTL ? 0 : inset;
+                    if (messageEditText.getPaddingStart() != inset) {
+                        messageEditText.setPaddingRelative(inset, dp(11), messageEditText.getPaddingEnd(), dp(9));
+                    }
+                }
+                if (exchange
+                        && attachButton.getLeft() > emojiButton.getLeft()) {
+                    int shift = attachButton.getLeft() - emojiButton.getLeft();
+                    attachButton.offsetLeftAndRight(-shift);
+                    emojiButton.offsetLeftAndRight(shift);
+                }
                 if (!animationParamsX.isEmpty()) {
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
@@ -4710,6 +4726,39 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public boolean allowBlur = true;
+    // Mokagram: the chat owns the glass surfaces. Keep upstream controls and touch targets.
+    private boolean mokaSplitComposer;
+
+    public void enableMokaComposer() {
+        if (attachButton == null || emojiButton == null || !isChat || isStories) return;
+        mokaSplitComposer = true;
+        if (messageEditText != null) {
+            messageEditText.setPaddingRelative(dp(16), dp(11), dp(8), dp(9));
+        }
+        updateFieldRight(lastAttachVisible);
+        messageEditTextContainer.requestLayout();
+    }
+
+    private boolean mokaAttachmentSlot() {
+        return mokaSplitComposer && getWidth() >= dp(300) && !LocaleController.isRTL
+                && botMenuButtonType == BotMenuButtonType.NO_BUTTON && !isEditingMessage() && !isRecordingAudioVideo()
+                && (senderSelectView == null || senderSelectView.getVisibility() != VISIBLE)
+                && attachButton != null && attachButton.getVisibility() == VISIBLE
+                && emojiButton != null && emojiButton.getVisibility() == VISIBLE;
+    }
+
+    public boolean hasMokaComposer() {
+        return mokaSplitComposer && botMenuButtonType == BotMenuButtonType.NO_BUTTON && getVisibility() == VISIBLE && getAlpha() == 1f
+                && messageEditText != null && messageEditText.getVisibility() == VISIBLE
+                && !isEditingMessage() && !isRecordingAudioVideo()
+                && (senderSelectView == null || senderSelectView.getVisibility() != VISIBLE)
+                && emojiButton.getVisibility() == VISIBLE && emojiButton.getAlpha() > .99f
+                && attachButton.getVisibility() == VISIBLE && attachButton.getAlpha() > .99f
+                && Math.abs(attachButton.getTranslationX()) < dp(2)
+                && attachButton.getLeft() < emojiButton.getLeft()
+                && sendButton != null && sendButton.width() <= dp(DEFAULT_HEIGHT + 1);
+    }
+
     public boolean shouldDrawBackground = true;
     public boolean shouldDrawRecordedAudioPanelInParent;
     public boolean isStories;
@@ -5809,8 +5858,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setSingleLine(false);
         messageEditText.setMaxLines(6);
         messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-        messageEditText.setGravity(Gravity.BOTTOM);
-        messageEditText.setPadding(0, dp(9), 0, dp(10));
+        // Mokagram: stable line metrics in single and multiline drafts.
+        messageEditText.setTypeface(AndroidUtilities.mokaRegular());
+        messageEditText.setIncludeFontPadding(false);
+        messageEditText.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        messageEditText.setPaddingRelative(mokaSplitComposer ? dp(16) : dp(2), dp(10), mokaSplitComposer ? dp(8) : 0, dp(10));
         messageEditText.setBackgroundDrawable(null);
         messageEditText.setTextColor(getThemedColor(Theme.key_chat_messagePanelText));
         messageEditText.setLinkTextColor(getThemedColor(Theme.key_chat_messageLinkOut));
@@ -7374,13 +7426,29 @@ public class ChatActivityEnterView extends FrameLayout implements
                 sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars);
                 return;
             }
-            CharSequence message = messageEditText == null ? "" : messageEditText.getTextToUse();
+            CharSequence editedMessage = messageEditText == null ? "" : messageEditText.getTextToUse();
+            // Mokagram: local Python commands only change the draft after an explicit send gesture.
+            if (editedMessage != null && editedMessage.toString().startsWith(".p ")) {
+                final String draft = editedMessage.toString();
+                final long peer = dialog_id;
+                final int account = currentAccount;
+                final String[] parts = draft.substring(3).trim().split("\\s+", 2);
+                final android.widget.EditText field = messageEditText;
+                org.telegram.messenger.mokagram.MokaPlugins.run(account, parts[0], parts.length > 1 ? parts[1] : "", (result, errorKey) -> {
+                    if (currentAccount != account || dialog_id != peer || !isAttachedToWindow()
+                            || field == null || field != messageEditText || !draft.contentEquals(field.getText())) return;
+                    if (result != null && !result.isEmpty()) setFieldText(result);
+                    else android.widget.Toast.makeText(getContext(), org.telegram.ui.mokagram.MokaUi.str(getContext(),
+                            errorKey), android.widget.Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
             String quickCmdResult = org.telegram.messenger.mokagram.QuickCommands.tryHandle( // Mokagram: quick commands & snippets
                     currentAccount,
                     parentFragment,
                     dialog_id,
                     parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0,
-                    message,
+                    editedMessage,
                     replyingMessageObject,
                     getThreadMessage());
             if (quickCmdResult != null) {
@@ -7390,11 +7458,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     return;
                 }
-                message = quickCmdResult;
+                editedMessage = quickCmdResult;
             } else if (org.telegram.messenger.mokagram.MokagramSettings.getBool("snippets.enabled")) {
-                message = org.telegram.messenger.mokagram.SnippetsStore.expand(message);
+                editedMessage = org.telegram.messenger.mokagram.SnippetsStore.expand(editedMessage);
             }
-            message = org.telegram.ui.mokagram.MokagramFontApplier.apply(message); // Mokagram: outgoing message font style
+            final CharSequence message = org.telegram.ui.mokagram.MokagramFontApplier.apply(editedMessage); // Mokagram: outgoing message font style
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat)) {
@@ -8143,7 +8211,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else {
                 color = getThemedColor(Theme.key_chat_messagePanelSend);
             }
-            boolean captionNearAttach = messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
+            boolean captionNearAttach = !mokaAttachmentSlot() && messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;
@@ -8180,7 +8248,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, captionNearAttach ? 0.5f : 1.0f));
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, captionNearAttach ? 0.5f : 1.0f));
                             }
-                        } else if (attachButton != null) {
+                        } else if (attachButton != null && !mokaAttachmentSlot()) {
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
@@ -8347,7 +8415,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 attachButton.setScaleX(captionNearAttach ? 0.5f : 1.0f);
                                 attachButton.setScaleY(captionNearAttach ? 0.5f : 1.0f);
                             }
-                        } else if (attachButton != null) {
+                        } else if (attachButton != null && !mokaAttachmentSlot()) {
                             attachButton.setAlpha(attachButtonAlpha = 0.0f);
                             attachButton.setScaleX(0.5f);
                             attachButton.setScaleY(0.5f);
@@ -8778,7 +8846,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
         int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
         if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
-            messageEditText.setPadding(0, dp(9), padding, dp(10));
+            messageEditText.setPadding(mokaAttachmentSlot() ? dp(16) : dp(2), dp(mokaSplitComposer ? 11 : 10), padding, dp(mokaSplitComposer ? 9 : 10));
         }
     }
 
@@ -8810,6 +8878,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
             layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, doneButton.width() - dp(DEFAULT_HEIGHT)));
+        }
+        // Mokagram: the emoji control keeps its slot when the keyboard opens.
+        if (mokaSplitComposer) {
+            layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(54));
         }
         if (oldRightMargin != layoutParams.rightMargin) {
             messageEditText.setLayoutParams(layoutParams);

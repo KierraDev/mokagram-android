@@ -1268,6 +1268,8 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_WELCOME_REVERT = 116;
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_COPY_WITH_AUTHOR = 9001; // Mokagram: copy with author
+    private org.telegram.ui.mokagram.VoiceTranscript mokaTranscript;
+    private static final int MOKA_TRANSCRIBE = 9272;
     public final static int OPTION_MOKA_QUOTE = 9002; // Mokagram: quote image builder
     public final static int OPTION_MOKA_INFO = 9003; // Mokagram: message info sheet
     public final static int OPTION_MOKA_SAVEINATOR = 9004; // Mokagram: saveinator downloader
@@ -1693,6 +1695,10 @@ public class ChatActivity extends BaseFragment implements
     private final static int view_as_topics = 59;
 
     private final static int search = 40;
+    private static final int MOKA_SELECTION_SHOT = 9015;
+    private static final int MOKA_STASH = 9016;
+    private static final int MOKA_DICTATE = 9271;
+    private long mokaVoiceOwner, mokaVoicePeer, mokaVoiceTopic;
     private final static int mokagram_read_exception = 9001;
     private final static int mokagram_read_now = 9002;
     private final static int mokagram_peek = 9003; // Mokagram: peek.last_seen
@@ -3415,6 +3421,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (mokaTranscript != null) mokaTranscript.close();
         super.onFragmentDestroy();
         if (messageMetricsView != null) {
             messageMetricsView.finish();
@@ -3779,6 +3786,8 @@ public class ChatActivity extends BaseFragment implements
                         getMessagesController().getTopicsController().toggleViewForumAsMessages(-dialog_id, false);
                         TopicsFragment.prepareToSwitchAnimation(ChatActivity.this);
                     }
+                } else if (id == MOKA_SELECTION_SHOT) {
+                    openMokaShot(null);
                 } else if (id == copy) {
                     SpannableStringBuilder str = new SpannableStringBuilder();
                     long previousUid = 0;
@@ -4021,6 +4030,31 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == bot_settings) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                } else if (id == MOKA_DICTATE) {
+                    if (chatActivityEnterView == null || chatActivityEnterView.isRecordingAudioVideo()
+                            || chatActivityEnterView.isEditingMessage() || currentEncryptedChat != null) return;
+                    Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    speech.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                    mokaVoicePeer = dialog_id;
+                    mokaVoiceTopic = getTopicId();
+                    mokaVoiceOwner = getUserConfig().getClientUserId();
+                    try {
+                        if (speech.resolveActivity(getParentActivity().getPackageManager()) == null)
+                            throw new android.content.ActivityNotFoundException();
+                        startActivityForResult(speech,MOKA_DICTATE);
+                    } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                        mokaVoiceOwner = 0;
+                        android.widget.Toast.makeText(getContext(),getString(R.string.MokaDictateMissing),1).show();
+                    }
+                } else if (id == MOKA_STASH) {
+                    if (currentEncryptedChat == null && chatActivityEnterView != null && !isPeerNoForwards()
+                            && (currentChat == null || !currentChat.noforwards)
+                            && (userInfo == null || (!userInfo.noforwards_my_enabled && !userInfo.noforwards_peer_enabled))) {
+                        org.telegram.ui.mokagram.MokaDraftStash.show(ChatActivity.this, chatActivityEnterView,
+                                getUserConfig().getClientUserId(), dialog_id, getTopicId());
+                    }
                 } else if (id == mokagram_read_now) {
                     org.telegram.messenger.mokagram.MokagramSettings.readNow(currentAccount, dialog_id, Math.max(1, chatAdapter != null && messages != null && !messages.isEmpty() ? messages.get(0).getId() : 1));
                     BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.ic_ban, LocaleController.getString(R.string.MokagramReadNowDone)).show();
@@ -4487,6 +4521,12 @@ public class ChatActivity extends BaseFragment implements
 
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+                if (currentEncryptedChat == null && chatMode == 0 && !isPeerNoForwards()
+                        && (currentChat == null || !currentChat.noforwards)
+                        && (userInfo == null || (!userInfo.noforwards_my_enabled && !userInfo.noforwards_peer_enabled))) {
+                    headerItem.lazilyAddSubItem(MOKA_DICTATE, R.drawable.input_mic, getString(R.string.MokaDictate));
+                    headerItem.lazilyAddSubItem(MOKA_STASH, R.drawable.msg_edit, getString(R.string.MokaStash));
+                }
             }
             if (org.telegram.messenger.mokagram.MokagramSettings.get("ghost.enabled", false)) {
                 headerItem.lazilyAddSubItem(mokagram_read_now, R.drawable.msg_markread, LocaleController.getString(R.string.MokagramReadNow));
@@ -8139,6 +8179,16 @@ public class ChatActivity extends BaseFragment implements
         chatActivityEnterView.setMinimumHeight(AndroidUtilities.dp(51));
         chatActivityEnterView.setAllowStickersAndGifs(true, true, currentEncryptedChat == null || AndroidUtilities.getPeerLayerVersion(currentEncryptedChat.layer) >= 46);
         chatActivityEnterView.shouldDrawBackground = false;
+        // Mokagram: keep special editors on the Telegram layout.
+        if (chatMode == MODE_DEFAULT) {
+            chatActivityEnterView.enableMokaComposer();
+            if (org.telegram.messenger.mokagram.MokagramSettings.get("chats.clawd",false)) {
+                org.telegram.ui.mokagram.ChatPet.install(chatInputViewsContainer,chatActivityEnterView,currentAccount);
+            }
+            chatInputViewsContainer.setMokaControls(chatActivityEnterView,
+                    glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
+                    glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        }
         if (textToSet != null) {
             chatActivityEnterView.setFieldText(textToSet);
             textToSet = null;
@@ -8193,7 +8243,7 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         contentView.addView(mokagramInlinePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 14, 0, 14, 68));
-        chatInputBubbleContainer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateMokagramInlinePillPosition());
+        chatInputBubbleContainer.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> updateMokagramInlinePillPosition());
 
         if (chatMode != MODE_EDIT_BUSINESS_LINK) {
             chatActivityEnterView.checkChannelRights();
@@ -10439,6 +10489,7 @@ public class ChatActivity extends BaseFragment implements
                 actionModeViews.add(actionMode.addItemWithWidth(tag_message, R.drawable.menu_tag_edit, dp(48), LocaleController.getString(R.string.AccDescrTagMessage)));
             }
             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
+            actionModeViews.add(actionMode.addItemWithWidth(MOKA_SELECTION_SHOT, R.drawable.outline_attach_camera_24, dp(44), getString(R.string.MokaMessageShot)));
             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
             if (!isSavedMessages && getDialogId() != UserObject.VERIFY) {
                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
@@ -10452,6 +10503,7 @@ public class ChatActivity extends BaseFragment implements
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
         }
         actionMode.setItemVisibility(edit, canEditMessagesCount == 1 && selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1 ? View.VISIBLE : View.GONE);
+        if (currentEncryptedChat == null) actionMode.setItemVisibility(MOKA_SELECTION_SHOT, mokaSelectionAvailable() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(copy, !isPeerNoForwards() && selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(star, selectedMessagesCanStarIds[0].size() + selectedMessagesCanStarIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
@@ -13348,12 +13400,12 @@ public class ChatActivity extends BaseFragment implements
                     accept = cr.text;
                 }
             } else {
-                org.telegram.messenger.mokagram.InlineEvaluator.Options opts = new org.telegram.messenger.mokagram.InlineEvaluator.Options();
-                opts.math = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.math");
-                opts.degrees = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.degrees");
-                opts.units = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.units");
-                opts.currency = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.currency");
-                opts.timeZones = org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.timezones");
+                org.telegram.messenger.mokagram.InlineEvaluator.Options opts = new org.telegram.messenger.mokagram.InlineEvaluator.Options(
+                        org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.math"),
+                        org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.units"),
+                        org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.currency"),
+                        org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.timezones"),
+                        org.telegram.messenger.mokagram.MokagramSettings.getBool("inline.degrees"));
                 org.telegram.messenger.mokagram.InlineEvaluator.Result res =
                         org.telegram.messenger.mokagram.InlineEvaluator.evaluate(
                                 raw, opts, org.telegram.messenger.mokagram.CurrencyRatesCache.getRates());
@@ -19570,6 +19622,8 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 createActionMode();
                 ActionBarMenuItem saveItem = actionBar.createActionMode().getItem(save_to);
+                ActionBarMenuItem shotItem = actionBar.createActionMode().getItem(MOKA_SELECTION_SHOT);
+                if (shotItem != null) shotItem.setVisibility(mokaSelectionAvailable() ? View.VISIBLE : View.GONE);
                 ActionBarMenuItem copyItem = actionBar.createActionMode().getItem(copy);
                 ActionBarMenuItem starItem = actionBar.createActionMode().getItem(star);
                 ActionBarMenuItem editItem = actionBar.createActionMode().getItem(edit);
@@ -20744,6 +20798,21 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        // Mokagram: dictation changes only the draft in the originating topic.
+        if (requestCode == MOKA_DICTATE) {
+            long owner = mokaVoiceOwner;
+            mokaVoiceOwner = 0;
+            if (resultCode != Activity.RESULT_OK || owner == 0 || data == null || chatActivityEnterView == null
+                    || owner != getUserConfig().getClientUserId() || mokaVoicePeer != dialog_id || mokaVoiceTopic != getTopicId()
+                    || chatActivityEnterView.isRecordingAudioVideo() || chatActivityEnterView.isEditingMessage()) return;
+            ArrayList<String> results = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (results != null && !results.isEmpty() && !TextUtils.isEmpty(results.get(0))) {
+                CharSequence draft = chatActivityEnterView.getFieldText();
+                chatActivityEnterView.setFieldText(TextUtils.isEmpty(draft) ? results.get(0) :
+                        TextUtils.concat(draft," ",results.get(0)));
+            }
+            return;
+        }
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == 0 || requestCode == 2) {
                 createChatAttachView();
@@ -33922,19 +33991,17 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
-            case OPTION_MOKA_QUOTE: { // Mokagram: quote image builder
-                if (selectedObject != null) {
-                    ArrayList<MessageObject> list = new ArrayList<>();
-                    for (int a = 0; a < 2; a++) {
-                        for (int i = 0; i < selectedMessagesIds[a].size(); i++) {
-                            list.add(selectedMessagesIds[a].valueAt(i));
-                        }
-                    }
-                    if (list.isEmpty()) {
-                        list.add(selectedObject);
-                    }
-                    presentFragment(new org.telegram.ui.mokagram.MokagramQuoteActivity(dialog_id, list));
+            case MOKA_TRANSCRIBE: {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && selectedObject != null && selectedObject.isVoice()
+                        && mokaCanCapture(selectedObject) && currentEncryptedChat == null) {
+                    if (mokaTranscript != null) mokaTranscript.close();
+                    mokaTranscript = new org.telegram.ui.mokagram.VoiceTranscript(this);
+                    mokaTranscript.start(getFileLoader().getPathToMessage(selectedObject.messageOwner));
                 }
+                break;
+            }
+            case OPTION_MOKA_QUOTE: {
+                if (selectedObject != null) openMokaShot(selectedObject);
                 break;
             }
             case OPTION_MOKA_INFO: { // Mokagram: message info sheet
@@ -37190,8 +37257,8 @@ public class ChatActivity extends BaseFragment implements
                 if (longPress && cell != null) {
                     cell.resetPressedLink(-1);
                 }
-                if (!messageObject.isVoice()) {
-                    showDialog(new AudioPlayerAlert(getContext(), themeDelegate));
+                if (messageObject.isMusic()) {
+                    org.telegram.ui.mokagram.MokagramPlayerActivity.open(ChatActivity.this);
                 }
             } else if (str.startsWith("tonaddress:")) {
                 didPressTonAddress(cell, url, str.substring(11));
@@ -47007,10 +47074,16 @@ public class ChatActivity extends BaseFragment implements
         }
         // Mokagram: quote builder, message info, saveinator
         if (selectedObject != null && selectedObject.messageOwner != null && !selectedObject.isSponsored()) {
-            if (!noforwardsOrPaidMedia && (!TextUtils.isEmpty(selectedObject.messageText) || !TextUtils.isEmpty(selectedObject.caption))) {
-                items.add(LocaleController.getString(R.string.MokaQuoteTitle));
+            if (!noforwardsOrPaidMedia && mokaCanCapture(selectedObject)) {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && selectedObject.isVoice()
+                        && selectedObject.getDuration() <= 60 && currentEncryptedChat == null) {
+                    items.add(getString(R.string.MokaTranscript));
+                    options.add(MOKA_TRANSCRIBE);
+                    icons.add(R.drawable.input_mic);
+                }
+                items.add(LocaleController.getString(R.string.MokaMessageShot));
                 options.add(OPTION_MOKA_QUOTE);
-                icons.add(R.drawable.msg_customize);
+                icons.add(R.drawable.outline_attach_camera_24);
             }
             if (org.telegram.messenger.mokagram.SaveinatorClient.isEnabled()
                     && org.telegram.messenger.mokagram.SaveinatorClient.extractSupportedUrl(selectedObject) != null) {
@@ -47651,6 +47724,49 @@ public class ChatActivity extends BaseFragment implements
         sponsoredAbout.addView(infoText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL));
 
         return sponsoredAbout;
+    }
+
+    // Mokagram: export only ordinary messages and recheck all selected peers.
+    private boolean mokaCanCapture(MessageObject m) {
+        if (m == null || m.messageOwner == null || currentEncryptedChat != null || m.isSponsored()
+                || m.isEphemeral() || m.isSecretMedia() || m.type == MessageObject.TYPE_PAID_MEDIA
+                || m.messageOwner.noforwards || m.messageOwner.ttl > 0 || dialog_id == UserObject.VERIFY
+                || (currentChat != null && currentChat.noforwards)
+                || (userInfo != null && (userInfo.noforwards_my_enabled || userInfo.noforwards_peer_enabled))) return false;
+        long peer = m.getDialogId();
+        if (peer < 0) {
+            TLRPC.Chat chat = getMessagesController().getChat(-peer);
+            if (chat == null || chat.noforwards) return false;
+        }
+        return !TextUtils.isEmpty(m.messageText) || !TextUtils.isEmpty(m.caption);
+    }
+
+    private boolean mokaSelectionAvailable() {
+        int count = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
+        if (count < 2 || count > 12) return false;
+        for (int a = 0; a < 2; a++) {
+            for (int i = 0; i < selectedMessagesIds[a].size(); i++) {
+                if (!mokaCanCapture(selectedMessagesIds[a].valueAt(i))) return false;
+            }
+        }
+        return true;
+    }
+
+    private void openMokaShot(MessageObject one) {
+        if (getParentActivity() == null) return;
+        ArrayList<MessageObject> list = new ArrayList<>();
+        if (one != null && mokaCanCapture(one)) {
+            list.add(one);
+        } else if (one == null && mokaSelectionAvailable()) {
+            for (int a = 0; a < 2; a++) {
+                for (int i = 0; i < selectedMessagesIds[a].size(); i++) list.add(selectedMessagesIds[a].valueAt(i));
+            }
+        }
+        if (list.isEmpty() || !org.telegram.ui.mokagram.MokagramQuoteActivity.canCapture(getParentActivity())) {
+            android.widget.Toast.makeText(getContext(), getString(R.string.MokaShotBlocked), android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        presentFragment(new org.telegram.ui.mokagram.MokagramQuoteActivity(dialog_id, list));
     }
 
     public boolean isPeerNoForwards() {
