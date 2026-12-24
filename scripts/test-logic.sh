@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
-javac -d "$classes" \
+javac -encoding UTF-8 -d "$classes" \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/GhostPolicy.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/StreamerPolicy.java \
   TMessagesProj/src/main/java/org/telegram/messenger/mokagram/MetadataStripperLogic.java \
@@ -31,6 +31,9 @@ javac -d "$classes" \
   tests/ScamGuardTest.java \
   tests/AvatarShapesTest.java \
   tests/FancyFontTransformTest.java \
+  TMessagesProj/src/main/java/org/telegram/messenger/FourierTransform.java \
+  TMessagesProj/src/main/java/org/telegram/messenger/mokagram/SongSpectrum.java \
+  tests/SongSpectrumTest.java \
   tests/LrcParserTest.java
 java -cp "$classes" GhostPolicyTest
 java -cp "$classes" StreamerPolicyTest
@@ -45,3 +48,5 @@ java -cp "$classes" ScamGuardTest
 java -cp "$classes" AvatarShapesTest
 java -cp "$classes" FancyFontTransformTest
 java -cp "$classes" LrcParserTest
+
+java -cp "$classes" SongSpectrumTest
