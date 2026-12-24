@@ -27,7 +27,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -62,6 +61,56 @@ public final class MokagramQuoteActivity extends BaseFragment {
     private final QuoteRenderer.Options opts = new QuoteRenderer.Options();
     private ImageView previewView;
     private Bitmap renderedBitmap;
+    private Bitmap profileShot;
+    private List<QuoteRenderer.Line> cachedLines;
+    private boolean writing;
+    private ShotPreview nativeView;
+
+    static MokagramQuoteActivity sample(int account, Context context) {
+        ArrayList<MessageObject> list = new ArrayList<>();
+        long self = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+        for (int i = 0; i < 2; i++) {
+            TLRPC.TL_message m = new TLRPC.TL_message();
+            m.id = i + 1;
+            m.date = (int)(System.currentTimeMillis()/1000) - 60 + i;
+            m.peer_id = new TLRPC.TL_peerUser();
+            m.peer_id.user_id = self;
+            m.from_id = m.peer_id;
+            m.out = true;
+            m.media = new TLRPC.TL_messageMediaEmpty();
+            m.message = MokaUi.str(context, i == 0 ? "MokaShotFirst" : "MokaShotSecond");
+            list.add(new MessageObject(account,m,true,false));
+        }
+        return new MokagramQuoteActivity(0, list);
+    }
+
+    public static boolean canCapture(Activity activity) {
+        return activity != null && !activity.isFinishing()
+                && (activity.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) == 0
+                && !org.telegram.messenger.mokagram.StreamerMode.isCaptureHidden();
+    }
+
+    public static void previewProfile(BaseFragment owner, View view, int header) {
+        Activity activity = owner.getParentActivity();
+        if (!canCapture(activity) || view == null || view.getWidth() <= 0) return;
+        int height = Math.min(header, view.getHeight());
+        if (height < dp(96)) {
+            android.widget.Toast.makeText(activity, MokaUi.str(activity, "MokaShotBlocked"), android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            float scale = Math.min(1f, 1440f / Math.max(view.getWidth(), height));
+            Bitmap image = Bitmap.createBitmap(Math.round(view.getWidth() * scale), Math.round(height * scale), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(image);
+            canvas.scale(scale, scale);
+            view.draw(canvas);
+            MokagramQuoteActivity preview = new MokagramQuoteActivity(0, Collections.emptyList());
+            preview.profileShot = image;
+            owner.presentFragment(preview);
+        } catch (RuntimeException error) {
+            android.widget.Toast.makeText(activity, MokaUi.str(activity, "MokaShotBlocked"), android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
 
     public MokagramQuoteActivity(long dialogId, List<MessageObject> messages) {
         this.dialogId = dialogId;
@@ -87,7 +136,7 @@ public final class MokagramQuoteActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle(MokaUi.str(context, "MokaQuoteTitle"));
+        actionBar.setTitle(MokaUi.str(context, profileShot != null ? "MokaProfileShot" : "MokaMessageShot"));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -101,17 +150,31 @@ public final class MokagramQuoteActivity extends BaseFragment {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider));
 
-        ScrollView scroll = new ScrollView(context);
-        LinearLayout previewBox = new LinearLayout(context);
-        previewBox.setGravity(Gravity.CENTER);
-        previewBox.setPadding(dp(16), dp(16), dp(16), dp(16));
+        boolean nativeMode = profileShot == null && opts.namesMask == 0 && opts.avatarsMask == 0 && opts.showTime;
+        if (nativeMode) {
+            android.widget.FrameLayout host = new android.widget.FrameLayout(context);
+            nativeView = new ShotPreview(context);
+            nativeView.shot.card = opts.dark ? 0 : 1;
+            nativeView.shot.gradient = opts.gradientIndex;
+            nativeView.shot.watermark = opts.watermark;
+            previewView = nativeView;
+            host.addView(nativeView, new android.widget.FrameLayout.LayoutParams(-1,-1));
+            nativeView.prepare(host, currentAccount, sourceMessages, resourceProvider);
+            root.addView(host, LayoutHelper.createLinear(-1,0,1f));
+        } else {
+            ScrollView scroll = new ScrollView(context);
+            LinearLayout previewBox = new LinearLayout(context);
+            previewBox.setGravity(Gravity.CENTER);
+            previewBox.setPadding(dp(16), dp(16), dp(16), dp(16));
 
-        previewView = new ImageView(context);
-        previewView.setAdjustViewBounds(true);
-        previewView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        previewBox.addView(previewView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        scroll.addView(previewBox);
-        root.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+            previewView = new ImageView(context);
+            previewView.setAdjustViewBounds(true);
+            previewView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            previewBox.addView(previewView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            scroll.addView(previewBox);
+            root.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+
+        }
 
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -122,7 +185,19 @@ public final class MokagramQuoteActivity extends BaseFragment {
         chipsScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chipsRow = new LinearLayout(context);
         chipsRow.setOrientation(LinearLayout.HORIZONTAL);
-        buildControlChips(context, chipsRow);
+        if (nativeMode) {
+            LinearLayout tools = new LinearLayout(context);
+            HorizontalScrollView bar = new HorizontalScrollView(context);
+            bar.setHorizontalScrollBarEnabled(false);
+            bar.addView(tools);
+            panel.addView(bar, LayoutHelper.createLinear(-1,-2,0,0,0,8));
+            nativeView.changed = () -> {
+                updateShot(context, tools, chipsRow);
+                renderPreview(context);
+            };
+            updateShot(context, tools, chipsRow);
+        } else if (profileShot == null) buildControlChips(context, chipsRow);
+        else chipsScroll.setVisibility(View.GONE);
         chipsScroll.addView(chipsRow);
         panel.addView(chipsScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
@@ -130,6 +205,7 @@ public final class MokagramQuoteActivity extends BaseFragment {
         actionsRow.setOrientation(LinearLayout.HORIZONTAL);
 
         TextView btnSend = MokaUi.makePillButton(context, MokaUi.str(context, "MokaQuoteSend"), MokaUi.PILL_ACTIVE, resourceProvider);
+        if (dialogId == 0 || profileShot != null) btnSend.setVisibility(View.GONE);
         btnSend.setOnClickListener(v -> sendToChat());
         actionsRow.addView(btnSend, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 8, 0));
 
@@ -144,9 +220,82 @@ public final class MokagramQuoteActivity extends BaseFragment {
         panel.addView(actionsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         root.addView(panel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        renderPreview(context);
+        if (!nativeMode) renderPreview(context);
         fragmentView = root;
         return root;
+    }
+
+    private void updateShot(Context ctx, LinearLayout tools, LinearLayout row) {
+        tools.removeAllViews();
+        row.removeAllViews();
+        MokaShot s = nativeView.shot;
+        Runnable refresh = nativeView.changed;
+        for (int i = 3; i >= 1; i--) {
+            int mode = i;
+            addChip(ctx, tools, maskLabel(ctx, i), () -> {
+                nativeView.tool = mode;
+                updateShot(ctx, tools, row);
+            });
+            if (mode == nativeView.tool) {
+                TextView selected = (TextView)tools.getChildAt(tools.getChildCount()-1);
+                int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourceProvider);
+                selected.setTextColor(accent);
+                selected.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16),
+                        Theme.multAlpha(accent,.14f),Theme.multAlpha(accent,.25f)));
+            }
+        }
+        addChip(ctx, tools, MokaUi.str(ctx,"MokaShotUndo"), () -> {
+            if (!s.marks.isEmpty()) {
+                s.marks.remove(s.marks.size()-1);
+                refresh.run();
+            }
+        });
+        tools.getChildAt(3).setAlpha(s.marks.isEmpty() ? .45f : 1f);
+        addChip(ctx,row,MokaUi.str(ctx,s.gradient < 0 ? "MokaShotCustom" : s.gradient == 0 ? "MokaShotClear" :
+                QuoteRenderer.GRADIENTS[s.gradient].titleRes), () -> {
+            s.gradient = (s.gradient+1)%QuoteRenderer.GRADIENTS.length;
+            MokagramSettings.setInt("quote.gradient",s.gradient);
+            refresh.run();
+        });
+        addChip(ctx,row,MokaUi.str(ctx,s.card == 0 ? "MokaQuoteDark" : s.card == 1 ? "MokaQuoteLight" : "MokaShotNoCard"), () -> {
+            s.card = (s.card+1)%3;
+            refresh.run();
+        });
+        addChip(ctx,row,MokaUi.str(ctx,"MokaShotFrame") + (s.frame ? " ✓" : ""), () -> {s.frame = !s.frame; refresh.run();});
+        addChip(ctx,row,s.quality+"×", () -> {s.quality = s.quality == 4 ? 2 : s.quality+1; refresh.run();});
+        addChip(ctx,row,MokaUi.str(ctx,"MokaShotShadow") + (s.shadow ? " ✓" : ""), () -> {s.shadow = !s.shadow; refresh.run();});
+        addChip(ctx,row,MokaUi.str(ctx,"MokaShotMargin")+" "+s.padding, () -> {
+            s.padding = (s.padding+10)%130;
+            refresh.run();
+        });
+        addChip(ctx,row,"mokaGram" + (s.watermark ? " ✓" : ""), () -> {
+            s.watermark = !s.watermark;
+            MokagramSettings.setBool("quote.watermark",s.watermark);
+            refresh.run();
+        });
+        addChip(ctx,row,MokaUi.str(ctx,"MokaShotCustom"), () -> {
+            android.widget.EditText input = new android.widget.EditText(ctx);
+            input.setSingleLine();
+            input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+            input.setText(String.format(Locale.ROOT,"#%06X #%06X",s.gradient < 0 ? s.customA & 0xffffff : 0x232526,
+                    s.gradient < 0 ? s.customB & 0xffffff : 0x414345));
+            org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(ctx,resourceProvider);
+            b.setTitle(MokaUi.str(ctx,"MokaShotCustom"));
+            b.setView(input);
+            b.setPositiveButton(LocaleController.getString(R.string.OK),(dialog,which) -> {
+                String value = input.getText().toString().trim();
+                if (!value.matches("#[a-fA-F0-9]{6} +#[a-fA-F0-9]{6}")) {
+                    android.widget.Toast.makeText(ctx,"#232526 #414345",0).show();
+                    return;
+                }
+                String[] hex = value.split(" +");
+                s.customA = android.graphics.Color.parseColor(hex[0]);
+                s.customB = android.graphics.Color.parseColor(hex[1]);
+                s.gradient = -1;
+                refresh.run();
+            });
+            showDialog(b.create());
+        });
     }
 
     private void buildControlChips(Context ctx, LinearLayout row) {
@@ -213,14 +362,11 @@ public final class MokagramQuoteActivity extends BaseFragment {
     }
 
     private void renderPreview(Context ctx) {
-        List<QuoteRenderer.Line> lines = collectLines(ctx);
-        Bitmap bmp = QuoteRenderer.render(lines, opts);
-        if (renderedBitmap != null && !renderedBitmap.isRecycled()) {
-            renderedBitmap.recycle();
-        }
-        renderedBitmap = bmp;
-        if (previewView != null) {
-            previewView.setImageBitmap(bmp);
+        if (nativeView == null && profileShot == null && cachedLines == null) cachedLines = collectLines(ctx);
+        renderedBitmap = nativeView != null ? nativeView.render() : profileShot != null ? profileShot : QuoteRenderer.render(cachedLines, opts);
+        previewView.setImageBitmap(renderedBitmap);
+        if (renderedBitmap == null) {
+            android.widget.Toast.makeText(ctx, MokaUi.str(ctx, "MokaShotLimit"), android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
@@ -240,11 +386,11 @@ public final class MokagramQuoteActivity extends BaseFragment {
             if (senderId > 0) {
                 TLRPC.User u = mc.getUser(senderId);
                 senderName = u != null ? UserObject.getUserName(u) : String.valueOf(senderId);
-                avatar = loadAvatar(u, null, senderId, senderName);
+                if (senderId != lastSender) avatar = loadAvatar(u, null, senderId, senderName);
             } else {
                 TLRPC.Chat ch = mc.getChat(-senderId);
                 senderName = ch != null ? ch.title : String.valueOf(senderId);
-                avatar = loadAvatar(null, ch, senderId, senderName);
+                if (senderId != lastSender) avatar = loadAvatar(null, ch, senderId, senderName);
             }
 
             QuoteRenderer.Line line = new QuoteRenderer.Line();
@@ -306,32 +452,54 @@ public final class MokagramQuoteActivity extends BaseFragment {
         }
     }
 
-    private File writeTempPng() {
-        Activity act = getParentActivity();
-        if (act == null || renderedBitmap == null || renderedBitmap.isRecycled()) {
-            return null;
-        }
-        try {
-            File dir = new File(act.getCacheDir(), "quotes");
-            if (!dir.exists()) {
+    private void export(java.util.function.Consumer<File> action) {
+        Activity activity = getParentActivity();
+        if (writing || renderedBitmap == null || !canCapture(activity)) return;
+        Bitmap image = renderedBitmap;
+        File dir = new File(activity.getCacheDir(), "quotes");
+        writing = true;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            File output = null;
+            try {
                 dir.mkdirs();
+                File[] files = dir.listFiles();
+                if (files != null) {
+                    long expiry = System.currentTimeMillis() - 86400000L;
+                    for (File old : files) {
+                        if (old.getName().startsWith("quote_") && old.lastModified() < expiry) old.delete();
+                    }
+                }
+                output = File.createTempFile("quote_", ".png", dir);
+                try (FileOutputStream stream = new FileOutputStream(output)) {
+                    if (!image.compress(Bitmap.CompressFormat.PNG, 100, stream)) throw new java.io.IOException();
+                }
+            } catch (Exception failure) {
+                if (output != null) output.delete();
+                output = null;
             }
-            File out = new File(dir, "quote_" + System.currentTimeMillis() + ".png");
-            try (FileOutputStream fos = new FileOutputStream(out)) {
-                renderedBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
-            }
-            return out;
-        } catch (Throwable e) {
-            FileLog.e(e);
-            return null;
-        }
+            File result = output;
+            AndroidUtilities.runOnUIThread(() -> {
+                writing = false;
+                if (isFinished || getParentActivity() != activity || !canCapture(activity) || renderedBitmap != image) {
+                    if (result != null) result.delete();
+                    return;
+                }
+                if (result != null) action.accept(result);
+                else showExportError();
+            });
+        });
+    }
+
+    private void showExportError() {
+        if (getParentActivity() != null) android.widget.Toast.makeText(getParentActivity(),
+                MokaUi.str(getParentActivity(), "MokaShotError"), android.widget.Toast.LENGTH_LONG).show();
     }
 
     private void sendToChat() {
-        File png = writeTempPng();
-        if (png == null) {
-            return;
-        }
+        if (profileShot == null && dialogId != 0) export(this::sendPng);
+    }
+
+    private void sendPng(File png) {
         SendMessagesHelper.prepareSendingPhoto(
             getAccountInstance(),
             png.getAbsolutePath(),
@@ -354,22 +522,68 @@ public final class MokagramQuoteActivity extends BaseFragment {
         finishFragment();
     }
 
-    private void saveToGallery() {
+    @Override
+    public boolean isSwipeBackEnabled(android.view.MotionEvent event) {
+        return nativeView == null;
+    }
+
+    private void saveToGallery() { export(this::saveToGallery); }
+
+    private void saveToGallery(File png) {
         Activity act = getParentActivity();
-        File png = writeTempPng();
         if (act == null || png == null) {
             return;
         }
-        MediaController.saveFile(png.getAbsolutePath(), act, 0, png.getName(), "image/png", uri -> {
-            if (getParentActivity() != null) {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.done, MokaUi.str(act, "MokaQuoteSaved")).show();
+        // MediaController rejects app-private cache paths. Only copy the PNG created by export().
+        android.content.ContentResolver resolver = act.getContentResolver();
+        writing = true;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            Uri uri = null;
+            boolean success = false;
+            try {
+                android.content.ContentValues meta = new android.content.ContentValues();
+                meta.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, png.getName());
+                meta.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    meta.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/mokaGram");
+                    meta.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+                }
+                uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, meta);
+                if (uri == null) throw new java.io.IOException();
+                try (java.io.InputStream in = new java.io.FileInputStream(png);
+                     java.io.OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) throw new java.io.IOException();
+                    byte[] data = new byte[32768];
+                    int n;
+                    while ((n = in.read(data)) != -1) out.write(data,0,n);
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    meta.clear();
+                    meta.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                    if (resolver.update(uri,meta,null,null) != 1) throw new java.io.IOException();
+                }
+                success = true;
+            } catch (Exception error) {
+                if (uri != null) {
+                    try { resolver.delete(uri,null,null); } catch (Exception ignored) {}
+                }
+            } finally {
+                png.delete();
             }
+            boolean saved = success;
+            AndroidUtilities.runOnUIThread(() -> {
+                writing = false;
+                if (isFinished || getParentActivity() != act) return;
+                if (!saved) { showExportError(); return; }
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done, MokaUi.str(act, "MokaShotSaved")).show();
+            });
         });
     }
 
-    private void shareImage() {
+    private void shareImage() { export(this::shareImage); }
+
+    private void shareImage(File png) {
         Activity act = getParentActivity();
-        File png = writeTempPng();
         if (act == null || png == null) {
             return;
         }
@@ -381,16 +595,17 @@ public final class MokagramQuoteActivity extends BaseFragment {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             act.startActivity(Intent.createChooser(intent, MokaUi.str(act, "MokaQuoteShare")));
         } catch (Throwable e) {
-            FileLog.e(e);
+            showExportError();
         }
     }
 
     @Override
     public void onFragmentDestroy() {
-        if (renderedBitmap != null && !renderedBitmap.isRecycled()) {
-            renderedBitmap.recycle();
-            renderedBitmap = null;
-        }
+        if (nativeView != null) nativeView.release();
+        if (previewView != null) previewView.setImageDrawable(null);
+        cachedLines = null;
+        profileShot = null;
+        renderedBitmap = null;
         super.onFragmentDestroy();
     }
 }

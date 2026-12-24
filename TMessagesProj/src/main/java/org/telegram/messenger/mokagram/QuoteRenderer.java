@@ -135,7 +135,7 @@ public final class QuoteRenderer {
         if (lines == null || lines.isEmpty()) {
             return null;
         }
-        final int scale = 2;
+
         final int width = Math.max(360, Math.min(1000, opts.widthPx));
         final int pad = 24;
         final int gap = 6;
@@ -206,6 +206,8 @@ public final class QuoteRenderer {
         }
         int totalH = y + pad - gap + (opts.watermark ? 14 : 0);
 
+        if (totalH > 4096 || totalH <= 0) return null;
+        final int scale = totalH <= 2048 ? 2 : 1;
         Bitmap out = Bitmap.createBitmap(width * scale, totalH * scale, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.scale(scale, scale);
