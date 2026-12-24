@@ -599,6 +599,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int channel_stories = 39;
     private final static int edit_color = 40;
     private final static int edit_profile = 41;
+    private static final int MOKA_PROFILE_SHOT = 9014;
     private final static int copy_link_profile = 42;
     private final static int set_username = 43;
     private final static int bot_privacy = 44;
@@ -1379,7 +1380,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
                 }
-                if (hasEmoji) {
+                if ((mokaCover == null || !mokaCover.draw(canvas, getMeasuredWidth(), y1)) && hasEmoji) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
                     boolean shoudIgnore = openAnimationInProgress && playProfileAnimation == 2;
                     if (!shoudIgnore && loadedScale > 0 && avatarContainer != null) {
@@ -2374,8 +2375,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return !isPulledDown;
     }
 
+    private boolean mokaCanCaptureProfile() {
+        return currentEncryptedChat == null && (myProfile || (userId > 0 && userInfo != null
+                && !userInfo.noforwards_my_enabled && !userInfo.noforwards_peer_enabled))
+                && org.telegram.ui.mokagram.MokagramQuoteActivity.canCapture(getParentActivity());
+    }
+
+    private org.telegram.ui.mokagram.MokaAppearance mokaCover;
+
     @Override
     public void onFragmentDestroy() {
+        if (mokaCover != null) {
+            mokaCover.pause();
+            mokaCover = null;
+        }
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
@@ -2843,6 +2856,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             BulletinFactory.createSaveToGalleryBulletin(ProfileActivity.this, isVideo, null).show();
                         });
+                    }
+                } else if (id == MOKA_PROFILE_SHOT) {
+                    if (mokaCanCaptureProfile()) {
+                        int height = (int) (ActionBar.getCurrentActionBarHeight()
+                                + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
+                                + extraHeight + searchTransitionOffset);
+                        org.telegram.ui.mokagram.MokagramQuoteActivity.previewProfile(ProfileActivity.this, fragmentView, height);
                     }
                 } else if (id == edit_info) {
                     presentFragment(new UserInfoActivity());
@@ -3910,20 +3930,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 if (!savedMusicList.list.isEmpty()) {
-                    boolean sameList = false;
-                    if (
-                        MediaController.getInstance().currentSavedMusicList != savedMusicList ||
-                        !MediaController.getInstance().isPlayingMessage(savedMusicList.list.get(0))
-                    ) {
-                        MediaController.getInstance().cleanup();
-                    } else {
-                        sameList = true;
-                    }
-                    MediaController.getInstance().currentSavedMusicList = savedMusicList;
-                    MediaController.getInstance().getPlaylist().clear();
-                    MediaController.getInstance().getPlaylist().addAll(savedMusicList.list);
-                    if (!sameList) MediaController.getInstance().playMessage(savedMusicList.list.get(0));
-                    showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()));
+                    // Mokagram: opening a song must not clear unrelated conversions or downloads.
+                    MediaController.getInstance().playMokaMusic(savedMusicList.list.get(0), savedMusicList);
+                    org.telegram.ui.mokagram.MokagramPlayerActivity.open(ProfileActivity.this);
                 }
             });
 
@@ -5273,6 +5282,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         topView = new TopView(context);
+        if (myProfile || userId > 0) {
+            mokaCover = new org.telegram.ui.mokagram.MokaAppearance(topView, currentAccount, userId);
+        }
         topView.setBackgroundColorId(peerColor, false);
         topView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         frameLayout.addView(topView);
@@ -8850,7 +8862,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     FrameLayout.LayoutParams params1 = (FrameLayout.LayoutParams) nameTextView[a].getLayoutParams();
-                    float nameX = viewportWidth / 2f - (params1.leftMargin + Math.min(nameTextView[a].getExactWidth(), a == 1 ? params1.width : viewportWidth) * nameScale * 0.5f);
+                    float nameX = viewportWidth / 2f - (params1.leftMargin + Math.min(nameTextView[a].mokaTitleSpan(), viewportWidth) * nameScale * 0.5f);
                     FrameLayout.LayoutParams params2 = (FrameLayout.LayoutParams) onlineTextView[a].getLayoutParams();
                     final SimpleTextView onlineView = onlineTextView[hasFallbackPhoto ? 3 : a];
                     final float onlineMaxWidth = a == 1 ? params2.width : viewportWidth;
@@ -8932,7 +8944,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 continue;
             }
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) nameTextView[a].getLayoutParams();
-            float nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + nameTextView[a].getExactWidth() * nameScale * 0.5f);
+            float nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + nameTextView[a].mokaTitleSpan() * nameScale * 0.5f);
             params = (FrameLayout.LayoutParams) onlineTextView[a].getLayoutParams();
             float onlineX = listView.getMeasuredWidth() / 2f - (params.leftMargin + (hasFallbackPhoto ? 0 : onlineTextView[a].getPaddingLeft()) + onlineTextView[a].getExactWidth() * 0.5f);
 
@@ -9646,6 +9658,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onResume() {
+        if (mokaCover != null) mokaCover.resume();
         super.onResume();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
@@ -9695,6 +9708,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
+        if (mokaCover != null) mokaCover.pause();
         super.onPause();
         if (undoView != null) {
             undoView.hide(true, 0);
@@ -11514,8 +11528,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 isOnline[0] = false;
-                newString2 = org.telegram.messenger.mokagram.PeekController.augment(currentAccount, user, // Mokagram: peek.last_seen
+                CharSequence augmentedStatus = org.telegram.messenger.mokagram.PeekController.augment(currentAccount, user, // Mokagram: peek.last_seen
                         LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null));
+                newString2 = augmentedStatus != null ? augmentedStatus.toString() : null;
                 hiddenStatusButton = user != null && !isOnline[0] && !getUserConfig().isPremium() && user.status != null && (user.status instanceof TLRPC.TL_userStatusRecently || user.status instanceof TLRPC.TL_userStatusLastMonth || user.status instanceof TLRPC.TL_userStatusLastWeek) && user.status.by_me;
                 if (onlineTextView[1] != null && !mediaHeaderVisible) {
                     int key = isOnline[0] && peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
@@ -12205,6 +12220,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         Context context = actionBar.getContext();
         otherItem.removeAllSubItems();
+        if (mokaCanCaptureProfile()) {
+            otherItem.addSubItem(MOKA_PROFILE_SHOT, R.drawable.outline_attach_camera_24, getString(R.string.MokaProfileShot));
+        }
         animatingItem = null;
 
         editItemVisible = false;

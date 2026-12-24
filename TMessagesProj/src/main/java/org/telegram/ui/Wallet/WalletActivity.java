@@ -600,9 +600,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         balanceOverlay.setClipChildren(false);
         balanceOverlay.setClipToPadding(false);
 
+        final float[] mokaPalette = org.telegram.ui.mokagram.MokaAppearance.card(currentAccount);
         card = new WalletCardComponent(context) {
             @Override
             void setStickerStyle(float[] style) {
+                if (mokaPalette != null) style = mokaPalette;
                 super.setStickerStyle(style);
                 updateBalanceTransitionColors(balanceTransitionProgress);
                 updateButtonColors(style);
@@ -788,6 +790,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         actionBar.post(this::attachBalanceOverlay);
         listView.post(this::updateBalancePosition);
 
+        if (mokaPalette != null) card.setStickerStyle(mokaPalette);
         return fragmentView;
     }
 
