@@ -12264,6 +12264,7 @@
     <string name="MokaAudioFilterUnderwater">Underwater</string>
     <string name="MokaAudioFilterPhone">Telephone</string>
     <string name="MokaMusicEqTitle">Equalizer and Bass</string>
+    <string name="MokaMusicEqShort">EQ / Bass</string>
     <string name="MokaMusicEqDesc">Fine-tune Bass Boost strength and 5-band equalizer levels.</string>
     <string name="MokaMusicBassBoost">Bass Boost</string>
     <string name="MokaMusicAutoplay">Auto-play next track</string>

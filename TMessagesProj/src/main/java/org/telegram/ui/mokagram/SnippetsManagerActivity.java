@@ -29,12 +29,6 @@ import java.util.List;
  * Manager UI for local ;name text snippets.
  */
 public final class SnippetsManagerActivity extends UniversalFragment {
-    @Override
-    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
-        super.onTransitionAnimationStart(isOpen, backward);
-        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
-    }
-
     private static final int ID_ADD = 1;
     private static final int ID_ITEM = 2;
 

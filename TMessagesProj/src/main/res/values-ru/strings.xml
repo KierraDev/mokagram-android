@@ -896,6 +896,7 @@
     <string name="MokaAudioFilterUnderwater">Под водой</string>
     <string name="MokaAudioFilterPhone">Телефон</string>
     <string name="MokaMusicEqTitle">Эквалайзер и басы</string>
+    <string name="MokaMusicEqShort">Эквалайзер</string>
     <string name="MokaMusicEqDesc">Точная настройка усиления басов и 5 полос эквалайзера.</string>
     <string name="MokaMusicBassBoost">Усиление басов</string>
     <string name="MokaMusicAutoplay">Автопереход к следующему треку</string>

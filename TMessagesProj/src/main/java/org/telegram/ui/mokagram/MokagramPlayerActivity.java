@@ -294,10 +294,12 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             final int idx = i;
             TextView tv = new TextView(context);
             tv.setText(i == 3 ? "SoundCloud" : MokaUi.str(context, tabKeys[i]));
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             tv.setTypeface(AndroidUtilities.bold());
             tv.setGravity(Gravity.CENTER);
             tv.setSingleLine(true);
+            tv.setMinHeight(dp(56));
+            tv.setMinWidth(dp(66));
             tv.setIncludeFontPadding(false);
             tv.setPadding(dp(6), dp(7), dp(6), dp(6));
             tv.setCompoundDrawables(null, glyph(context, icons[i], 22, 0xffdedee2), null, null);
@@ -305,9 +307,9 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             MokaUi.pressFeedback(tv);
             tv.setOnClickListener(v -> selectTab(idx));
             tabButtons[i] = tv;
-            tabs.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 56, 1f));
+            tabs.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1f));
         }
-        tabStrip.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 64));
+        tabStrip.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         mainCol.addView(tabStrip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
         widePlayer = false;
@@ -382,7 +384,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         dspRow.setOrientation(LinearLayout.HORIZONTAL);
         dspRow.setGravity(Gravity.CENTER);
         filterBtn = makeDarkChip(context, "", v -> showFilterPicker(context));
-        eqBtn = makeDarkChip(context, "EQ / Bass", v ->
+        eqBtn = makeDarkChip(context, MokaUi.str(context, "MokaMusicEqShort"), v ->
             AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> updateFilterLabel(context)));
         leadingIcon(filterBtn, R.drawable.msg_photo_settings, 0xffffffff);
         leadingIcon(eqBtn, R.drawable.msg_voice_headphones, 0xffffffff);

@@ -33,12 +33,6 @@ import java.util.ArrayList;
  * Important / Support / Links / Attribution screen matching PC MokagramImportant.
  */
 public final class MokagramImportantActivity extends UniversalFragment {
-    @Override
-    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
-        super.onTransitionAnimationStart(isOpen, backward);
-        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
-    }
-
     private static final int ID_PAY_OZON = 1;
     private static final int ID_PAY_CRYPTOBOT = 2;
     private static final int ID_PAY_XROCKET = 3;

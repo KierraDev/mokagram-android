@@ -30,12 +30,6 @@ import java.util.Locale;
  * Manager UI for custom quick command aliases ("rm = del") and command reference.
  */
 public final class CommandAliasesActivity extends UniversalFragment {
-    @Override
-    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
-        super.onTransitionAnimationStart(isOpen, backward);
-        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
-    }
-
     private static final int ID_ADD = 1;
     private static final int ID_ALIAS = 2;
 

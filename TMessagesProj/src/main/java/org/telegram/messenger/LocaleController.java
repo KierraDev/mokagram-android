@@ -571,30 +571,30 @@ public class LocaleController {
     }
 
     public LocaleController() {
-        addRules(new String[]{"bem", "brx", "da", "de", "el", "en", "eo", "es", "et", "fi", "fo", "gl", "he", "iw", "it", "nb",
-                "nl", "nn", "no", "sv", "af", "bg", "bn", "ca", "eu", "fur", "fy", "gu", "ha", "is", "ku",
-                "lb", "ml", "mr", "nah", "ne", "om", "or", "pa", "pap", "ps", "so", "sq", "sw", "ta", "te",
-                "tk", "ur", "zu", "mn", "gsw", "chr", "rm", "pt", "an", "ast"}, new PluralRules_One());
-        addRules(new String[]{"cs", "sk"}, new PluralRules_Czech());
-        addRules(new String[]{"ff", "fr", "kab"}, new PluralRules_French());
-        addRules(new String[]{"ru", "uk", "be"}, new PluralRules_Balkan());
-        addRules(new String[]{"sr", "hr", "bs", "sh"}, new PluralRules_Serbian());
-        addRules(new String[]{"lv"}, new PluralRules_Latvian());
-        addRules(new String[]{"lt"}, new PluralRules_Lithuanian());
-        addRules(new String[]{"pl"}, new PluralRules_Polish());
-        addRules(new String[]{"ro", "mo"}, new PluralRules_Romanian());
-        addRules(new String[]{"sl"}, new PluralRules_Slovenian());
-        addRules(new String[]{"ar"}, new PluralRules_Arabic());
-        addRules(new String[]{"mk"}, new PluralRules_Macedonian());
-        addRules(new String[]{"cy"}, new PluralRules_Welsh());
-        addRules(new String[]{"br"}, new PluralRules_Breton());
-        addRules(new String[]{"lag"}, new PluralRules_Langi());
-        addRules(new String[]{"shi"}, new PluralRules_Tachelhit());
-        addRules(new String[]{"mt"}, new PluralRules_Maltese());
-        addRules(new String[]{"ga", "se", "sma", "smi", "smj", "smn", "sms"}, new PluralRules_Two());
-        addRules(new String[]{"ak", "am", "bh", "fil", "tl", "guw", "hi", "ln", "mg", "nso", "ti", "wa"}, new PluralRules_Zero());
-        addRules(new String[]{"az", "bm", "fa", "ig", "hu", "ja", "kde", "kea", "ko", "my", "ses", "sg", "to",
-                "tr", "vi", "wo", "yo", "zh", "bo", "dz", "id", "jv", "jw", "ka", "km", "kn", "ms", "th", "in"}, new PluralRules_None());
+        // Mokagram: avoid large filled string-array instructions on Android 6 ART.
+        addRules("bem brx da de el en eo es et fi fo gl he iw it nb nl nn no sv af bg bn ca eu"
+                + " fur fy gu ha is ku lb ml mr nah ne om or pa pap ps so sq sw ta te tk ur zu"
+                + " mn gsw chr rm pt an ast", new PluralRules_One());
+        addRules("cs sk", new PluralRules_Czech());
+        addRules("ff fr kab", new PluralRules_French());
+        addRules("ru uk be", new PluralRules_Balkan());
+        addRules("sr hr bs sh", new PluralRules_Serbian());
+        addRules("lv", new PluralRules_Latvian());
+        addRules("lt", new PluralRules_Lithuanian());
+        addRules("pl", new PluralRules_Polish());
+        addRules("ro mo", new PluralRules_Romanian());
+        addRules("sl", new PluralRules_Slovenian());
+        addRules("ar", new PluralRules_Arabic());
+        addRules("mk", new PluralRules_Macedonian());
+        addRules("cy", new PluralRules_Welsh());
+        addRules("br", new PluralRules_Breton());
+        addRules("lag", new PluralRules_Langi());
+        addRules("shi", new PluralRules_Tachelhit());
+        addRules("mt", new PluralRules_Maltese());
+        addRules("ga se sma smi smj smn sms", new PluralRules_Two());
+        addRules("ak am bh fil tl guw hi ln mg nso ti wa", new PluralRules_Zero());
+        addRules("az bm fa ig hu ja kde kea ko my ses sg to tr vi wo yo zh bo dz id jv jw ka"
+                + " km kn ms th in", new PluralRules_None());
 
         LocaleInfo localeInfo = new LocaleInfo();
         localeInfo.name = "English";
@@ -806,8 +806,8 @@ public class LocaleController {
         return null;
     }
 
-    private void addRules(String[] languages, PluralRules rules) {
-        for (String language : languages) {
+    private void addRules(String languages, PluralRules rules) {
+        for (String language : languages.split(" ")) {
             allRules.put(language, rules);
         }
     }

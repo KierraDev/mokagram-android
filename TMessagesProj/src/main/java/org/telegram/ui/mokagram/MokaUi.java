@@ -21,7 +21,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.mokagram.PackIcons;
@@ -31,9 +30,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Shared Material 3 UI helpers matching Desktop design.md.
@@ -72,7 +69,6 @@ public final class MokaUi {
         0xff2a64c8, 0xff282828, 0xff8e8e93, 0xffffffff
     };
 
-    private static final Map<String, Integer> STRING_CACHE = new HashMap<>();
     private static Runnable pendingRestartRunnable;
 
     private MokaUi() {
@@ -82,20 +78,13 @@ public final class MokaUi {
         if (TextUtils.isEmpty(resKey)) {
             return "";
         }
-        Context ctx = context != null ? context : ApplicationLoader.applicationContext;
-        if (ctx == null) {
-            return resKey;
+        // The build stores translations in locale packs and strips unused R.string entries.
+        String value = LocaleController.nullable(LocaleController.getString(resKey));
+        if (value != null) {
+            return value;
         }
-        Integer id = STRING_CACHE.get(resKey);
-        if (id == null) {
-            int found = ctx.getResources().getIdentifier(resKey, "string", ctx.getPackageName());
-            STRING_CACHE.put(resKey, found);
-            id = found;
-        }
-        if (id != 0) {
-            return LocaleController.getString(id);
-        }
-        return resKey;
+        org.telegram.messenger.FileLog.e("Missing mokaGram translation: " + resKey);
+        return "";
     }
 
     static void pressFeedback(View view) {
@@ -111,17 +100,12 @@ public final class MokaUi {
             android.animation.ObjectAnimator scale=android.animation.ObjectAnimator.ofPropertyValuesHolder(
                     button,android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,size),
                     android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,size));
-            scale.setDuration(pressed ? 95 : 300);
-            scale.setInterpolator(pressed ? CLOSE : new android.view.animation.OvershootInterpolator(1.45f));
+            scale.setDuration(pressed ? 95 : 190);
+            scale.setInterpolator(pressed ? CLOSE : OPEN);
             states.addState(pressed ? new int[]{android.R.attr.state_pressed} : new int[]{}, scale);
         }
         button.setStateListAnimator(states);
         states.jumpToCurrentState();
-    }
-
-    static void enterRowsAtLayout(android.view.ViewGroup list) {
-        if (list == null || !motionEnabled()) return;
-        androidx.core.view.OneShotPreDrawListener.add(list, () -> enterRows(list));
     }
 
     static void enterRows(android.view.ViewGroup list) {

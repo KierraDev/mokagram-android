@@ -79,12 +79,6 @@ public final class MokagramSettingsActivity extends UniversalFragment {
     }
 
     @Override
-    public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
-        super.onTransitionAnimationStart(isOpen, backward);
-        if (isOpen && !backward) MokaUi.enterRowsAtLayout(listView);
-    }
-
-    @Override
     public View createView(Context context) {
         View root = super.createView(context);
         listView.setSections(dp(MokaUi.OUTER_SIDE_DP), dp(MokaUi.CARD_RADIUS_DP), false);
