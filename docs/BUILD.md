@@ -35,7 +35,7 @@ sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmak
 ./scripts/build-apk.sh debug --max-workers=4
 ```
 
-Результат: `Mokagram/build/outputs/apk/debug/Mokagram-debug.apk`. Используется обычная локальная Android debug-подпись, а не чужой upstream keystore. На первом этапе поддерживается arm64-v8a.
+Результат: `Mokagram/build/outputs/apk/debug/Mokagram-debug.apk`. Используется локальная Android debug-подпись. По умолчанию собирается arm64-v8a для Android 7.0 и новее.
 
 В Android Studio откройте корень проекта и выберите модуль `Mokagram`, вариант `debug`. Исходные приложения Telegram исключены из стандартной конфигурации; для их просмотра существует параметр `-PtelegramUpstreamApps=true`, но сборка этих приложений не относится к Mokagram.
 
@@ -50,6 +50,21 @@ sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmak
 ```
 
 Результат: `Mokagram/build/outputs/apk/release/Mokagram-release.apk`, пакет `ltd.kapusta.mokagram`. Release отключает отладку, использует R8 и сжатие ресурсов. Локальный первоначальный ключ хранится вне репозитория в `~/.local/share/mokagram-android/signing/`, параметры — в игнорируемом `mokagram-signing.properties` с правами `600`.
+
+### Архитектуры и версии Android
+
+| Параметры Gradle | Архитектура | Минимальная версия | Python |
+| --- | --- | --- | --- |
+| По умолчанию | arm64-v8a | Android 7.0 (API 24) | 3.12 |
+| `-PmokagramAbi=arm64-v8a -PmokagramAndroid6=true` | arm64-v8a | Android 6.0 (API 23) | 3.12 |
+| `-PmokagramAbi=armeabi-v7a` | ARM 32-bit | Android 6.0 (API 23) | 3.11 |
+| `-PmokagramAbi=x86_64` | x86_64 | Android 7.0 (API 24) | 3.12 |
+| `-PmokagramAbi=x86_64 -PmokagramAndroid6=true` | x86_64 | Android 6.0 (API 23) | 3.12 |
+| `-PmokagramAbi=x86` | x86 32-bit | Android 6.0 (API 23) | 3.11 |
+
+Передайте параметры в `scripts/build-apk.sh release`. Каждый запуск создаёт APK для одной архитектуры. Копируйте готовый файл под отдельным именем, прежде чем собирать следующую архитектуру. Для современных 64-битных сборок используется Chaquopy 17 с поддержкой страниц памяти 16 КБ. Сборка для Android 6 использует Chaquopy 15, поэтому на устройствах с 16 КБ следует выбирать современный APK.
+
+Проверка строк интерфейса в готовом Release APK: `python scripts/check-apk-locales.py Mokagram/build/outputs/apk/release/Mokagram-release.apk`.
 
 На машине первоначальной настройки JDK установлен через mise: `mise exec java@temurin-17 -- ./scripts/build-apk.sh release --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g`. SDK задан в игнорируемом `local.properties`.
 

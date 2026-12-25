@@ -21,6 +21,9 @@ dependencies {
 }
 
 def signing = new Properties()
+def apkAbi = rootProject.ext.mokagramAbi
+def legacyAbi = apkAbi in ['armeabi-v7a', 'x86']
+def legacyRuntime = rootProject.ext.mokagramLegacyRuntime
 def signingFile = rootProject.file('mokagram-signing.properties')
 if (signingFile.exists()) {
     signingFile.withInputStream { signing.load(it) }
@@ -38,17 +41,13 @@ android {
 
     defaultConfig {
         applicationId 'ltd.kapusta.mokagram'
-        minSdk 23
-        python {
-            version "3.12"
-            pyc { src false }
-        }
+        minSdk legacyRuntime ? 23 : 24
         targetSdk 36
-        versionCode Integer.parseInt(APP_VERSION_CODE)
-        versionName APP_VERSION_NAME + '-moka.1'
+        versionCode Integer.parseInt(APP_VERSION_CODE) + 1
+        versionName APP_VERSION_NAME + '-moka.2'
         multiDexEnabled true
         ndk {
-            abiFilters 'arm64-v8a'
+            abiFilters apkAbi
         }
     }
     compileOptions {
@@ -88,6 +87,13 @@ android {
     }
     lint {
         disable 'MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi'
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = legacyAbi ? '3.11' : '3.12'
+        pyc { src = false }
     }
 }
 
