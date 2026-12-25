@@ -12221,7 +12221,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         Context context = actionBar.getContext();
         otherItem.removeAllSubItems();
         if (mokaCanCaptureProfile()) {
-            otherItem.addSubItem(MOKA_PROFILE_SHOT, R.drawable.outline_attach_camera_24, getString(R.string.MokaProfileShot));
+            otherItem.addSubItem(MOKA_PROFILE_SHOT, R.drawable.msg_camera, getString(R.string.MokaProfileShot));
+        }
+        if (!myProfile && !isTopic && getDialogId() != 0) { // Mokagram: local tag & note
+            otherItem.addSubItem(mokagram_note, R.drawable.msg_edit, getString(R.string.MokaNoteMenu));
         }
         animatingItem = null;
 
@@ -12489,10 +12492,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (userId != 0 && !isBot && !myProfile) {
             otherItem.addSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportBot)).setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
         }
-        if (!myProfile && !isTopic && getDialogId() != 0) { // Mokagram: local tag & note
-            otherItem.addSubItem(mokagram_note, R.drawable.msg_edit, LocaleController.getString(R.string.MokaNoteMenu));
-        }
-
         if (selfUser && !myProfile) {
             otherItem.addSubItem(logout, R.drawable.msg_leave, LocaleController.getString(R.string.LogOut));
         }
