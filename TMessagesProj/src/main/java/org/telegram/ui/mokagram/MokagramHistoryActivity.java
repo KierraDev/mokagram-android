@@ -206,10 +206,11 @@ public final class MokagramHistoryActivity extends BaseFragment {
     private void showSnapshotActions(MokaHistoryDatabase.Snapshot s) {
         Context ctx = getParentActivity();
         if (ctx == null) return;
-        String copyText = !TextUtils.isEmpty(s.text) ? s.text : s.mediaDesc;
+        String media = localizedMedia(s.mediaDesc);
+        String copyText = !TextUtils.isEmpty(s.text) ? s.text : media;
         AlertDialog.Builder b = new AlertDialog.Builder(ctx, resourceProvider);
         b.setTitle(formatPeerTitle(s));
-        String body = (TextUtils.isEmpty(s.mediaDesc) ? "" : s.mediaDesc + "\n") + s.text;
+        String body = (media.isEmpty() ? "" : media + "\n") + s.text;
         b.setMessage(body.trim());
         b.setPositiveButton(LocaleController.getString(R.string.Copy), (d, w) -> {
             AndroidUtilities.addToClipboard(copyText);
@@ -220,6 +221,24 @@ public final class MokagramHistoryActivity extends BaseFragment {
         );
         b.setNegativeButton(LocaleController.getString(R.string.Close), null);
         b.show();
+    }
+
+    private static String localizedMedia(String value) {
+        switch (value) {
+            case "[Photo]":
+                return LocaleController.getString(R.string.AttachPhoto);
+            case "[Location]":
+                return LocaleController.getString(R.string.AttachLocation);
+            case "[Contact]":
+                return LocaleController.getString(R.string.AttachContact);
+            case "[Poll]":
+                return LocaleController.getString(R.string.Poll);
+            case "[Media]":
+            case "[WebPage]":
+                return LocaleController.getString(R.string.MokaQuoteAttachment);
+            default:
+                return value;
+        }
     }
 
     private String formatPeerTitle(MokaHistoryDatabase.Snapshot s) {
@@ -307,7 +326,7 @@ public final class MokagramHistoryActivity extends BaseFragment {
             time.setText(fmt.format(new Date(s.eventDate * 1000L)));
             StringBuilder txt = new StringBuilder();
             if (!TextUtils.isEmpty(s.mediaDesc)) {
-                txt.append(s.mediaDesc).append(" ");
+                txt.append(localizedMedia(s.mediaDesc)).append(" ");
             }
             if (!TextUtils.isEmpty(s.text)) {
                 txt.append(s.text);

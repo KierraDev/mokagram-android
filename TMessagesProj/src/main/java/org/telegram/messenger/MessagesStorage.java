@@ -14604,6 +14604,7 @@ public class MessagesStorage extends BaseController {
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, out, mention, mid FROM messages_v2 WHERE mid IN(%s) AND is_channel = 0", ids));
                 }
 
+                final boolean mokaSaveDeleted = org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldSaveDeleted();
                 try {
                     while (cursor.next()) {
                         long did = cursor.longValue(0);
@@ -14631,21 +14632,27 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         }
-                        final boolean mokaSaveDeleted = org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldSaveDeleted();
                         if (!DialogObject.isEncryptedDialog(did) && !deleteFiles && did != currentUser && !mokaSaveDeleted) {
                             continue;
                         }
                         NativeByteBuffer data = cursor.byteBufferValue(1);
                         if (data != null) {
-                            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                            message.readAttachPath(data, currentUser);
-                            if (mokaSaveDeleted) { // Mokagram: save deleted message snapshot
-                                org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount).recordDeleted(did, message);
+                            TLRPC.Message message;
+                            try {
+                                message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                                if (message == null) {
+                                    continue;
+                                }
+                                if (mokaSaveDeleted) { // Mokagram: capture before reading optional local attachment data.
+                                    org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount).recordDeleted(did, message);
+                                }
+                                message.readAttachPath(data, currentUser);
+                            } finally {
+                                data.reuse();
                             }
                             if (deletedMessages != null && (DialogObject.isEncryptedDialog(did) || deleteFiles || did == currentUser)) {
                                 deletedMessages.add(message);
                             }
-                            data.reuse();
                             if (DialogObject.isEncryptedDialog(did) || deleteFiles) {
                                 addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
                             }
@@ -14685,9 +14692,19 @@ public class MessagesStorage extends BaseController {
 
                         NativeByteBuffer data = cursor.byteBufferValue(1);
                         if (data != null) {
-                            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                            message.readAttachPath(data, getUserConfig().clientUserId);
-                            data.reuse();
+                            TLRPC.Message message;
+                            try {
+                                message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                                if (message == null) {
+                                    continue;
+                                }
+                                if (mokaSaveDeleted) { // Mokagram: topic-only rows may be absent from messages_v2.
+                                    org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount).recordDeleted(did, message);
+                                }
+                                message.readAttachPath(data, currentUser);
+                            } finally {
+                                data.reuse();
+                            }
                             addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
                             if (message.action instanceof TLRPC.TL_messageActionTopicCreate) {
                                 if (topicsToDelete == null) {

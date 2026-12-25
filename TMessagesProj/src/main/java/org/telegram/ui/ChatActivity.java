@@ -26854,6 +26854,13 @@ public class ChatActivity extends BaseFragment implements
         for (int a = 0; a < size; a++) {
             Integer mid = markAsDeletedMessages.get(a);
             MessageObject obj = chatAdapter != null && chatAdapter.isFiltered ? filteredMessagesDict.get(mid) :  messagesDict[loadIndex].get(mid);
+            final org.telegram.messenger.mokagram.MokaHistoryDatabase mokaHistory =
+                    chatMode == 0 && !sent && obj != null && org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldSaveDeleted()
+                            ? org.telegram.messenger.mokagram.MokaHistoryDatabase.getInstance(currentAccount) : null;
+            if (mokaHistory != null) {
+                mokaHistory.recordDeleted(obj.getDialogId(), obj.messageOwner);
+            }
+            final boolean keepDeleted = org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldShowGhost(chatMode, sent, obj);
             if (selectedObject != null && obj == selectedObject || obj != null && selectedObjectGroup != null && selectedObjectGroup == groupedMessagesMap.get(obj.getGroupId())) {
                 closeMenu();
             }
@@ -26875,8 +26882,10 @@ public class ChatActivity extends BaseFragment implements
                         currentPinnedMessageId = 0;
                     }
                 }
-                repliesMessagesDict.remove(mid);
-                updateReplyMessageOwners(mid, null);
+                if (!keepDeleted) {
+                    repliesMessagesDict.remove(mid);
+                    updateReplyMessageOwners(mid, null);
+                }
             }
             if (obj != null) {
                 if (obj.messageOwner.reply_to != null && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage)) {
@@ -26901,7 +26910,9 @@ public class ChatActivity extends BaseFragment implements
                 if (obj.scheduled && sent) {
                     obj.scheduledSent = true;
                 }
-                if (org.telegram.messenger.mokagram.MokaHistoryDatabase.shouldShowGhost(chatMode, sent, obj)) { // Mokagram: keep deleted message as ghost in chat
+                if (keepDeleted) {
+                    obj.mokaDeletedGhost = true;
+                    obj.forceUpdate = true;
                     if (chatAdapter != null) {
                         int gIdx = chatAdapter.isFiltered && filteredMessagesDict != null ? chatAdapter.filteredMessages.indexOf(filteredMessagesDict.get(mid)) : messages.indexOf(obj);
                         if (gIdx >= 0) {

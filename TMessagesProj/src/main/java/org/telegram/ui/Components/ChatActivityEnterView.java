@@ -7865,6 +7865,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         boolean supportsNewEntities = supportsSendingNewEntities();
         int maxLength = accountInstance.getMessagesController().getMaxMessageLength();
+        final MessageObject reply = replyingMessageObject;
+        final boolean deletedReply = reply != null && reply.mokaDeletedGhost;
+        final String deletedQuote = deletedReply && supportsNewEntities
+                && !accountInstance.getMessagesController().isPeerNoForwards(dialog_id)
+                ? formatDeletedReply(reply) : "";
         if (text.length() != 0) {
             if (delegate != null && parentFragment != null && (scheduleDate != 0) == parentFragment.isInScheduleMode()) {
                 delegate.prepareMessageSending();
@@ -7876,8 +7881,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 int dotIndex = -1;
                 int tabIndex = -1;
                 int enterIndex = -1;
-                if (text.length() > start + maxLength) {
-                    int i = start + maxLength - 1;
+                final int partLimit = maxLength - (start == 0 && !deletedQuote.isEmpty() ? deletedQuote.length() + 1 : 0);
+                if (text.length() > start + partLimit) {
+                    int i = start + partLimit - 1;
                     int k = 0;
                     while (i > start && k < 300) {
                         char c = text.charAt(i);
@@ -7896,7 +7902,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         k++;
                     }
                 }
-                end = Math.min(start + maxLength, text.length());
+                end = Math.min(start + partLimit, text.length());
                 if (tabIndex > 0) {
                     end = tabIndex;
                 } else if (enterIndex > 0) {
@@ -7910,6 +7916,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 CharSequence part = text.subSequence(start, end);
                 if (!hasOnlyEmoji) {
                     part = AndroidUtilities.getTrimmedString(part);
+                }
+                if (start == 0 && !deletedQuote.isEmpty()) {
+                    // Mokagram: the server cannot attach a reply to an already deleted ID.
+                    SpannableStringBuilder quoted = new SpannableStringBuilder(deletedQuote).append('\n').append(part);
+                    QuoteSpan.putQuote(quoted, 0, deletedQuote.length(), false);
+                    part = quoted;
                 }
                 CharSequence[] message = new CharSequence[]{ part };
                 ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsNewEntities);
@@ -7939,7 +7951,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (replyToTopMsg == null && replyingTopMessage != null) {
                     replyToTopMsg = replyingTopMessage;
                 }
-                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message[0].toString(), dialog_id, replyingMessageObject, replyToTopMsg, messageWebPage, messageWebPageSearch, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, sendAnimationData, updateStickersOrder);
+                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message[0].toString(), dialog_id, deletedReply ? replyToTopMsg : reply, replyToTopMsg, messageWebPage, messageWebPageSearch, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, sendAnimationData, updateStickersOrder);
                 params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
                 params.effect_id = effectId;
                 params.payStars = payStars;
@@ -7947,6 +7959,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 params.suggestionParams = getSendMessageSuggestionParams();
                 sendButton.setEffect(effectId = 0);
                 applyStoryToSendMessageParams(params);
+                if (deletedReply) {
+                    params.replyQuote = null;
+                }
                 params.invert_media = parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.webpageTop;
                 if (parentFragment != null && parentFragment.getCurrentChat() != null && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
                     params.searchLinks = false;
@@ -7990,6 +8005,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             params.replyToStoryItem = delegate.getReplyToStory();
             params.replyQuote = delegate.getReplyQuote();
         }
+    }
+
+    private String formatDeletedReply(MessageObject reply) {
+        String text = reply.messageOwner.message;
+        if (TextUtils.isEmpty(text)) {
+            text = getString(R.string.MokaQuoteAttachment);
+        }
+        String sender = accountInstance.getMessagesController().getPeerName(reply.getSenderId());
+        String quote = TextUtils.isEmpty(sender) ? text : sender + '\n' + text;
+        int length = quote.codePointCount(0, quote.length());
+        return length <= 240 ? quote : quote.substring(0, quote.offsetByCodePoints(0, 239)) + "…";
     }
 
     private boolean supportsSendingNewEntities() {

@@ -11,6 +11,7 @@ import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
@@ -102,21 +103,9 @@ public final class MokaHistoryDatabase extends SQLiteOpenHelper {
     }
 
     public static boolean shouldShowGhost(int chatMode, boolean sent, MessageObject obj) {
-        if (!shouldSaveDeleted() || !MokagramSettings.getBool("history.show_ghosts")) {
-            return false;
-        }
-        if (chatMode != 0 || sent || obj == null || obj.getId() <= 0 || obj.isSending()) {
-            return false;
-        }
-        if (!MokagramSettings.getBool("history.save_for_bots")) {
-            TLRPC.User u = obj.getFromChatId() > 0
-                ? MessagesController.getInstance(obj.currentAccount).getUser(obj.getFromChatId())
-                : null;
-            if (u != null && u.bot) {
-                return false;
-            }
-        }
-        return true;
+        return shouldSaveDeleted() && MokagramSettings.getBool("history.show_ghosts")
+                && chatMode == 0 && !sent && obj != null && !obj.isSending()
+                && canKeepDeleted(obj.currentAccount, obj.getDialogId(), obj.messageOwner);
     }
 
     public static boolean shouldDimDeleted() {
@@ -134,11 +123,28 @@ public final class MokaHistoryDatabase extends SQLiteOpenHelper {
         return false;
     }
 
-    public void recordDeleted(long dialogId, TLRPC.Message msg) {
-        if (!shouldSaveDeleted() || msg == null || msg.id <= 0 || msg.action != null) {
-            return;
+    private static boolean canKeepDeleted(int account, long dialogId, TLRPC.Message msg) {
+        if (msg == null || msg.id <= 0 || dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)
+                || msg.action != null && !(msg.action instanceof TLRPC.TL_messageActionEmpty)
+                || msg.noforwards || msg.ttl_period != 0 || MessageObject.isEphemeral(msg)
+                || MessageObject.isSecretMedia(msg)
+                || MessageObject.getMedia(msg) instanceof TLRPC.TL_messageMediaPaidMedia) {
+            return false;
         }
-        if (isBotDialogIfFiltered(dialogId)) {
+        MessagesController controller = MessagesController.getInstance(account);
+        if (controller.isPeerNoForwards(dialogId)) {
+            return false;
+        }
+        if (MokagramSettings.getBool("history.save_for_bots")) {
+            return true;
+        }
+        TLRPC.User peer = dialogId > 0 ? controller.getUser(dialogId) : null;
+        TLRPC.User sender = msg.from_id instanceof TLRPC.TL_peerUser ? controller.getUser(msg.from_id.user_id) : null;
+        return (peer == null || !peer.bot) && (sender == null || !sender.bot);
+    }
+
+    public void recordDeleted(long dialogId, TLRPC.Message msg) {
+        if (!shouldSaveDeleted() || !canKeepDeleted(account, dialogId, msg)) {
             return;
         }
         Snapshot s = toSnapshot(dialogId, msg, KIND_DELETED, 0);
@@ -356,7 +362,7 @@ public final class MokaHistoryDatabase extends SQLiteOpenHelper {
             cv.put("text", s.text);
             cv.put("media_desc", s.mediaDesc);
             cv.put("reply_to", s.replyTo);
-            db.insertWithOnConflict("history_msg", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            db.insertWithOnConflict("history_msg", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
             writeCounter++;
             if (writeCounter >= 100) {
                 writeCounter = 0;
