@@ -262,6 +262,7 @@ public class ChatInputViewsContainer extends FrameLayout {
     }
 
     private final Rect tmpRect = new Rect();
+    private final Rect attachmentBounds = new Rect();
     private final RectF tmpRectF = new RectF();
 
     @Override
@@ -291,7 +292,13 @@ public class ChatInputViewsContainer extends FrameLayout {
             int side = dp(44) + 2 * dp(7);
             // Mokagram: a multiline draft grows upward. Both control circles stay on the last line.
             int controlsTop = tmpRect.bottom - side;
-            attachment.setBounds(tmpRect.left, controlsTop, tmpRect.left + side, tmpRect.bottom);
+            View clipButton = composer.getAttachButton();
+            attachmentBounds.set(0, 0, clipButton.getWidth(), clipButton.getHeight());
+            offsetDescendantRectToMyCoords(clipButton, attachmentBounds);
+            int clipX = attachmentBounds.centerX();
+            int clipY = attachmentBounds.centerY();
+            attachment.setBounds(clipX - side / 2, clipY - side / 2,
+                    clipX - side / 2 + side, clipY - side / 2 + side);
             send.setBounds(tmpRect.right - side, controlsTop, tmpRect.right, tmpRect.bottom);
             attachment.setAlpha(blurredBackgroundDrawable.getAlpha());
             send.setAlpha(blurredBackgroundDrawable.getAlpha());
