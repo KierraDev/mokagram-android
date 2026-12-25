@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import androidx.core.view.OneShotPreDrawListener;
 import org.telegram.messenger.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -24,6 +25,7 @@ final class ShotPreview extends ImageView {
     private boolean drawing;
     Runnable changed;
     private LinearLayout stage;
+    private Runnable capture;
 
     ShotPreview(Context context) {
         super(context);
@@ -73,8 +75,9 @@ final class ShotPreview extends ImageView {
             cell.setMessageObject(msg, null, i+1 < list.size() && joined(msg,list.get(i+1)),
                     i > 0 && joined(list.get(i-1),msg), false);
         }
-        stage.postDelayed(() -> {
-            if (stage == null || !stage.isAttachedToWindow()) return;
+        LinearLayout layout = stage;
+        capture = () -> {
+            if (stage != layout || !layout.isAttachedToWindow()) return;
             try {
                 int w = stage.getWidth(), h = stage.getHeight();
                 if (w > 0 && h > 0) {
@@ -82,6 +85,7 @@ final class ShotPreview extends ImageView {
                             Math.min(5200f/h, (float)Math.sqrt(5200000.0/w/h)));
                     scale = ratio * AndroidUtilities.density;
                     source = Bitmap.createBitmap(Math.max(1,Math.round(w*ratio)), Math.max(1,Math.round(h*ratio)),Bitmap.Config.ARGB_8888);
+                    source.setDensity(Bitmap.DENSITY_NONE);
                     Canvas c = new Canvas(source);
                     c.scale(ratio,ratio);
                     for (int i = 0; i < stage.getChildCount(); i++) {
@@ -111,11 +115,21 @@ final class ShotPreview extends ImageView {
                 stage = null;
             }
             if (changed != null) changed.run();
-        }, 420);
+        };
+        OneShotPreDrawListener.add(layout, () -> {
+            if (stage == layout) layout.postDelayed(capture, 320);
+        });
     }
 
     void release() {
         changed = null;
+        if (stage != null) {
+            stage.removeCallbacks(capture);
+            if (stage.getParent() instanceof ViewGroup) {
+                ((ViewGroup) stage.getParent()).removeView(stage);
+            }
+        }
+        capture = null;
         source = null;
         stage = null;
         setImageDrawable(null);

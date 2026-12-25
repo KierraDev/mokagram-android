@@ -362,8 +362,11 @@ public final class MokagramQuoteActivity extends BaseFragment {
     }
 
     private void renderPreview(Context ctx) {
-        if (nativeView == null && profileShot == null && cachedLines == null) cachedLines = collectLines(ctx);
-        renderedBitmap = nativeView != null ? nativeView.render() : profileShot != null ? profileShot : QuoteRenderer.render(cachedLines, opts);
+        renderedBitmap = nativeView == null ? profileShot : nativeView.render();
+        if (renderedBitmap == null && !sourceMessages.isEmpty()) {
+            if (cachedLines == null) cachedLines = collectLines(ctx);
+            renderedBitmap = QuoteRenderer.render(cachedLines, opts);
+        }
         previewView.setImageBitmap(renderedBitmap);
         if (renderedBitmap == null) {
             android.widget.Toast.makeText(ctx, MokaUi.str(ctx, "MokaShotLimit"), android.widget.Toast.LENGTH_LONG).show();
@@ -454,7 +457,11 @@ public final class MokagramQuoteActivity extends BaseFragment {
 
     private void export(java.util.function.Consumer<File> action) {
         Activity activity = getParentActivity();
-        if (writing || renderedBitmap == null || !canCapture(activity)) return;
+        if (writing || !canCapture(activity)) return;
+        if (renderedBitmap == null) {
+            showExportError();
+            return;
+        }
         Bitmap image = renderedBitmap;
         File dir = new File(activity.getCacheDir(), "quotes");
         writing = true;

@@ -29,18 +29,25 @@ final class MokaShot {
 
     private static int trim(Bitmap src, Rect bounds) {
         int w = src.getWidth(), h = src.getHeight(), left = w, right = 0;
+        int top = h, bottom = 0;
         int[] row = new int[w];
         for (int y = 0; y < h; y++) {
             src.getPixels(row, 0, w, 0, y, w, 1);
-            for (int x = 0; x < left; x++) {
-                if ((row[x] >>> 24) > 6) { left = x; break; }
+            int first = 0;
+            while (first < w && (row[first] >>> 24) <= 6) {
+                first++;
             }
-            for (int x = w - 1; x >= right; x--) {
-                if ((row[x] >>> 24) > 6) { right = x + 1; break; }
+            if (first == w) continue;
+            int last = w - 1;
+            while (last > first && (row[last] >>> 24) <= 6) {
+                last--;
             }
-            if (left == 0 && right == w) break;
+            left = Math.min(left, first);
+            right = Math.max(right, last + 1);
+            top = Math.min(top, y);
+            bottom = y + 1;
         }
-        bounds.set(left, 0, right, h);
+        bounds.set(left, top, right, bottom);
         return right - left;
     }
 
@@ -60,6 +67,7 @@ final class MokaShot {
         int l = Math.round(139*s), t = Math.round(191*s);
         int right = l + width, bottom = t + height;
         Bitmap out = Bitmap.createBitmap(right + Math.round(140*s), bottom + Math.round(202*s), Bitmap.Config.ARGB_8888);
+        out.setDensity(Bitmap.DENSITY_NONE);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         if (frame) {
