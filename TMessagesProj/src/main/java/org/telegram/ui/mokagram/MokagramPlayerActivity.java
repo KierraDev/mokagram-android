@@ -127,6 +127,9 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private TextView scAuthBtn;
 
     private final TextView[] tabButtons = new TextView[4];
+    private LinearLayout playerTabs;
+    private float tabIndicatorPosition;
+    private android.animation.ValueAnimator tabIndicatorMotion;
     private int currentTab = TAB_PLAYER;
 
     private String lastTrackKey = "";
@@ -141,7 +144,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private boolean scPlaying = false;
 
     private boolean foreground;
-    private long shownSecond = -1, shownDuration = -1;
+    private long shownSecond = -1, shownRemaining = -1;
     private int streamRequest, resultsRequest;
     private android.widget.HorizontalScrollView tabStrip;
     private int highlighted = -1;
@@ -151,7 +154,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         public void run() {
             if (!foreground || scPlayer == null || !scPlaying) return;
             updateProgressUi();
-            handler.postDelayed(this, currentTab == TAB_LYRICS ? 50L : 125L);
+            handler.postDelayed(this, currentTab == TAB_LYRICS || dualPane() ? 50L : 125L);
         }
     };
 
@@ -187,6 +190,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         if (playerMeter != null) playerMeter.setPlaying(false);
         if (lyricMotion != null) lyricMotion.cancel();
         if (colorFade != null) colorFade.end();
+        if (tabIndicatorMotion != null) tabIndicatorMotion.end();
         if (vinylView != null) {
             vinylView.animate().cancel();
             vinylView.setScaleX(1f);
@@ -213,6 +217,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         foreground = false;
         if (playerMeter != null) playerMeter.setPlaying(false);
         if (lyricMotion != null) lyricMotion.cancel();
+        if (tabIndicatorMotion != null) tabIndicatorMotion.cancel();
         handler.removeCallbacks(ticker);
         releaseSoundCloudPlayer();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
@@ -279,7 +284,28 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         rootLayout.addView(mainCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         // Tab strip
-        LinearLayout tabs = new LinearLayout(context);
+        tabIndicatorPosition = TAB_PLAYER;
+        LinearLayout tabs = playerTabs = new LinearLayout(context) {
+            private final Paint indicatorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                if (tabButtons[0] != null && tabButtons[0].getWidth() > 0) {
+                    float position = Math.max(0, Math.min(tabButtons.length - 1, tabIndicatorPosition));
+                    int from = (int) position;
+                    int to = Math.min(from + 1, tabButtons.length - 1);
+                    View first = tabButtons[from], second = tabButtons[to];
+                    float fraction = position - from;
+                    indicatorPaint.setColor(0x33ffffff);
+                    canvas.drawRoundRect(
+                            AndroidUtilities.lerp(first.getLeft(), second.getLeft(), fraction),
+                            first.getTop(),
+                            AndroidUtilities.lerp(first.getRight(), second.getRight(), fraction),
+                            first.getBottom(), dp(18), dp(18), indicatorPaint);
+                }
+                super.dispatchDraw(canvas);
+            }
+        };
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setGravity(Gravity.CENTER);
         tabs.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -334,7 +360,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         contentPager.addView(queueScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         contentPager.addView(scTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        shownSecond = shownDuration = -1;
+        shownSecond = shownRemaining = -1;
         lastTrackKey = "";
         transport = new LinearLayout(context);
         transport.setOrientation(LinearLayout.VERTICAL);
@@ -363,10 +389,11 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         playerTabView.addView(playerMeter, LayoutHelper.createLinear(68, 24, Gravity.CENTER_HORIZONTAL,0,0,0,5));
         titleView = new TextView(context);
         titleView.setTextColor(0xffffffff);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 23);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         titleView.setLetterSpacing(-0.02f);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setGravity(Gravity.CENTER);
+        titleView.setIncludeFontPadding(false);
         titleView.setMaxLines(2);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         playerTabView.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 4, 12, 4));
@@ -374,8 +401,9 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         artistView = new TextView(context);
         artistView.setTypeface(AndroidUtilities.mokaRegular());
         artistView.setTextColor(0xb3ffffff);
-        artistView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        artistView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         artistView.setGravity(Gravity.CENTER);
+        artistView.setIncludeFontPadding(false);
         artistView.setSingleLine(true);
         artistView.setEllipsize(TextUtils.TruncateAt.END);
         playerTabView.addView(artistView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 10));
@@ -617,24 +645,30 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private void buildTransportControls(Context context, LinearLayout mainCol) {
         seekView = new ExpressiveSeekView(context);
         seekView.setListener(fraction -> seekPlayback(fraction));
-        mainCol.addView(seekView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30, 0, 6, 0, 2));
 
         LinearLayout timeRow = new LinearLayout(context);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
+        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+        timeRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         timeLeftView = new TextView(context);
         timeLeftView.setTypeface(AndroidUtilities.mokaRegular());
         timeLeftView.setFontFeatureSettings("tnum, lnum");
         timeLeftView.setTextColor(0x99ffffff);
-        timeLeftView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        timeLeftView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        timeLeftView.setSingleLine(true);
         timeRightView = new TextView(context);
         timeRightView.setTypeface(AndroidUtilities.mokaRegular());
         timeRightView.setFontFeatureSettings("tnum, lnum");
         timeRightView.setTextColor(0x99ffffff);
-        timeRightView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        timeRightView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        timeRightView.setSingleLine(true);
         timeRightView.setGravity(Gravity.RIGHT);
-        timeRow.addView(timeLeftView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-        timeRow.addView(timeRightView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-        mainCol.addView(timeRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 0, 4, 8));
+        timeLeftView.setMinWidth(dp(46));
+        timeRightView.setMinWidth(dp(46));
+        timeRow.addView(timeLeftView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        timeRow.addView(seekView, LayoutHelper.createLinear(0, 36, 1f));
+        timeRow.addView(timeRightView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        mainCol.addView(timeRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 4, 6, 4, 8));
 
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.HORIZONTAL);
@@ -647,15 +681,17 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         displayedPlaying = null;
         playPauseBtn = new ImageView(context);
         playPauseBtn.setScaleType(ImageView.ScaleType.CENTER);
-        transportIcon = new PlayPauseDrawable(26);
+        transportIcon = new PlayPauseDrawable(30);
         playPauseBtn.setImageDrawable(transportIcon);
-        playPauseBtn.setColorFilter(0xff151517);
-        playPauseBtn.setBackground(MokaUi.roundRect(0xffffffff, 30));
+        playPauseBtn.setColorFilter(0xffffffff);
+        playPauseBtn.setBackground(MokaUi.roundRect(0x1affffff, 28));
         playPauseBtn.setOnClickListener(v -> togglePlayPause());
         nextBtn = skipButton(context, true, v -> {
             if (scCurrentTrack != null) skipCloud(1);
             else if (currentSong() != null) MediaController.getInstance().playNextMessage();
         });
+        prevBtn.setBackground(null);
+        nextBtn.setBackground(null);
 
         MokaUi.pressFeedback(prevBtn);
         MokaUi.pressFeedback(nextBtn);
@@ -675,7 +711,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         });
         controls.addView(orderButton, LayoutHelper.createLinear(0, 48, 1f));
         controls.addView(prevBtn, LayoutHelper.createLinear(48, 48, 0, 0, 12, 0));
-        controls.addView(playPauseBtn, LayoutHelper.createLinear(60, 60));
+        controls.addView(playPauseBtn, LayoutHelper.createLinear(56, 56));
         controls.addView(nextBtn, LayoutHelper.createLinear(48, 48, 12, 0, 0, 0));
         controls.addView(repeatButton, LayoutHelper.createLinear(0, 48, 1f));
         mainCol.addView(controls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -731,14 +767,30 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
 
         for (int i = 0; i < 4; i++) {
             boolean active = i == idx;
-            tabButtons[i].setTextColor(active ? 0xff111111 : 0xccffffff);
+            tabButtons[i].setTextColor(active ? 0xfff5f5f7 : 0xccffffff);
             tabButtons[i].setSelected(active);
             tabButtons[i].getCompoundDrawables()[1].setColorFilter(
-                    active ? 0xff171719 : 0xffceced2, android.graphics.PorterDuff.Mode.SRC_IN);
-            tabButtons[i].setBackground(active ? MokaUi.roundRect(0xfff5f5f7, 18) : null);
+                    active ? 0xfff5f5f7 : 0xffceced2, android.graphics.PorterDuff.Mode.SRC_IN);
             if (active && changing) {
                 tabStrip.smoothScrollTo(tabButtons[i].getLeft() - (tabStrip.getWidth() - tabButtons[i].getWidth()) / 2, 0);
             }
+        }
+        if (tabIndicatorMotion != null) {
+            tabIndicatorMotion.cancel();
+            tabIndicatorMotion = null;
+        }
+        if (changing && MokaUi.motionEnabled() && playerTabs.isLaidOut()) {
+            tabIndicatorMotion = android.animation.ValueAnimator.ofFloat(tabIndicatorPosition, idx);
+            tabIndicatorMotion.setDuration(270);
+            tabIndicatorMotion.setInterpolator(MokaUi.OPEN);
+            tabIndicatorMotion.addUpdateListener(animator -> {
+                tabIndicatorPosition = (Float) animator.getAnimatedValue();
+                playerTabs.invalidate();
+            });
+            tabIndicatorMotion.start();
+        } else {
+            tabIndicatorPosition = idx;
+            playerTabs.invalidate();
         }
         if (changing && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())) {
             View page = idx == TAB_PLAYER ? playerTabView : idx == TAB_LYRICS ? lyricsPage
@@ -937,9 +989,10 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             shownSecond = posMs / 1000;
             timeLeftView.setText(formatMs(posMs));
         }
-        if (timeRightView != null && shownDuration != durMs / 1000) {
-            shownDuration = durMs / 1000;
-            timeRightView.setText(formatMs(durMs));
+        final long remainingMs = Math.max(0, durMs - posMs);
+        if (timeRightView != null && shownRemaining != remainingMs / 1000) {
+            shownRemaining = remainingMs / 1000;
+            timeRightView.setText("−" + formatMs(remainingMs));
         }
 
         if ((currentTab == TAB_LYRICS || dualPane()) && currentLyrics != null && currentLyrics.synced && !currentLyrics.lines.isEmpty()) {
@@ -1640,7 +1693,8 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
             }
 
             activePaint.setStyle(Paint.Style.FILL);
-            canvas.drawCircle(thumbX, cy, dp(6), activePaint);
+            canvas.drawRoundRect(thumbX - dp(1.5f), cy - dp(5), thumbX + dp(1.5f), cy + dp(5),
+                    dp(1.5f), dp(1.5f), activePaint);
             activePaint.setStyle(Paint.Style.STROKE);
         }
     }
