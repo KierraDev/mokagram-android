@@ -2675,13 +2675,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
                 // Mokagram: exchange layout slots, retaining the original button listeners.
-                boolean exchange = mokaAttachmentSlot() && getWidth() >= dp(286);
+                boolean exchange = mokaAttachmentSlot();
                 if (mokaSplitComposer && messageEditText != null) {
                     int inset = dp(exchange ? 16 : 4);
                     // Mokagram: the static hint draws at x=0 independently of EditText padding.
                     messageEditText.hintLayoutOffset = LocaleController.isRTL ? 0 : inset;
                     if (messageEditText.getPaddingStart() != inset) {
-                        messageEditText.setPaddingRelative(inset, dp(11), messageEditText.getPaddingEnd(), dp(9));
+                        messageEditText.setPaddingRelative(inset, dp(10), messageEditText.getPaddingEnd(), dp(10));
                     }
                 }
                 if (exchange
@@ -4733,7 +4733,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (attachButton == null || emojiButton == null || !isChat || isStories) return;
         mokaSplitComposer = true;
         if (messageEditText != null) {
-            messageEditText.setPaddingRelative(dp(16), dp(11), dp(8), dp(9));
+            messageEditText.setPaddingRelative(dp(16), dp(10), dp(8), dp(10));
         }
         updateFieldRight(lastAttachVisible);
         messageEditTextContainer.requestLayout();
@@ -4757,6 +4757,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 && Math.abs(attachButton.getTranslationX()) < dp(2)
                 && attachButton.getLeft() < emojiButton.getLeft()
                 && sendButton != null && sendButton.width() <= dp(DEFAULT_HEIGHT + 1);
+    }
+
+    public View getMokaComposerHeader() {
+        return isTopViewVisible() ? topView : null;
     }
 
     public boolean shouldDrawBackground = true;
@@ -8871,8 +8875,14 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void setSlowModeButtonVisible(boolean visible) {
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
         int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
-        if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
-            messageEditText.setPadding(mokaAttachmentSlot() ? dp(16) : dp(2), dp(mokaSplitComposer ? 11 : 10), padding, dp(mokaSplitComposer ? 9 : 10));
+        if (messageEditText != null) {
+            if (mokaAttachmentSlot()) {
+                if (messageEditText.getPaddingEnd() != padding) {
+                    messageEditText.setPaddingRelative(dp(16), dp(10), padding, dp(10));
+                }
+            } else if (messageEditText.getPaddingRight() != padding) {
+                messageEditText.setPadding(dp(2), dp(10), padding, dp(10));
+            }
         }
     }
 

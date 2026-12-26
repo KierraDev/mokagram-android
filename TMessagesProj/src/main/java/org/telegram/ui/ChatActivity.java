@@ -8187,6 +8187,7 @@ public class ChatActivity extends BaseFragment implements
             }
             chatInputViewsContainer.setMokaControls(chatActivityEnterView,
                     glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
+                    glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
                     glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
         }
         if (textToSet != null) {

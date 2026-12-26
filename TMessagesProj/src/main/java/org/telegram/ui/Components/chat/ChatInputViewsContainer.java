@@ -93,6 +93,11 @@ public class ChatInputViewsContainer extends FrameLayout {
     public void updateColors() {
         blurredBackgroundDrawable.updateColors();
         underKeyboardBackgroundDrawable.updateColors();
+        if (composer != null) {
+            attachment.updateColors();
+            send.updateColors();
+            header.updateColors();
+        }
         invalidate();
     }
 
@@ -247,23 +252,41 @@ public class ChatInputViewsContainer extends FrameLayout {
 
     // Mokagram: separate glass draws avoid clipping the text and the touch surface.
     private org.telegram.ui.Components.ChatActivityEnterView composer;
-    private BlurredBackgroundDrawable attachment, send;
+    private BlurredBackgroundDrawable attachment, send, header;
     private boolean split;
 
     public void setMokaControls(org.telegram.ui.Components.ChatActivityEnterView editor,
-                                BlurredBackgroundDrawable left, BlurredBackgroundDrawable right) {
+                                BlurredBackgroundDrawable left, BlurredBackgroundDrawable right,
+                                BlurredBackgroundDrawable reply) {
         composer = editor;
         attachment = left;
         send = right;
+        header = reply;
         attachment.setPadding(dp(7));
         send.setPadding(dp(7));
         attachment.setRadius(dp(INPUT_BUBBLE_RADIUS));
         send.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        header.setPadding(dp(7));
+        header.setRadius(dp(INPUT_BUBBLE_RADIUS));
     }
 
     private final Rect tmpRect = new Rect();
     private final Rect attachmentBounds = new Rect();
+    private final Rect sendBounds = new Rect();
+    private final Rect headerBounds = new Rect();
     private final RectF tmpRectF = new RectF();
+
+    private void mapComposerBounds(View child, Rect result) {
+        tmpRectF.set(0, 0, child.getWidth(), child.getHeight());
+        // The entire composer moves with the keyboard. Include its translation.
+        for (View view = child; view != this; ) {
+            View parent = (View) view.getParent();
+            view.getMatrix().mapRect(tmpRectF);
+            tmpRectF.offset(view.getLeft() - parent.getScrollX(), view.getTop() - parent.getScrollY());
+            view = parent;
+        }
+        tmpRectF.round(result);
+    }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -288,23 +311,41 @@ public class ChatInputViewsContainer extends FrameLayout {
         split = drawInputBackground && composer != null && composer.hasMokaComposer()
                 && inputBubbleHeightRound >= dp(44) - 1 && tmpRect.width() >= dp(300)
                 && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0;
+        headerBounds.setEmpty();
         if (split) {
-            int side = dp(44) + 2 * dp(7);
-            // Mokagram: a multiline draft grows upward. Both control circles stay on the last line.
-            int controlsTop = tmpRect.bottom - side;
-            View clipButton = composer.getAttachButton();
-            attachmentBounds.set(0, 0, clipButton.getWidth(), clipButton.getHeight());
-            offsetDescendantRectToMyCoords(clipButton, attachmentBounds);
-            int clipX = attachmentBounds.centerX();
-            int clipY = attachmentBounds.centerY();
-            attachment.setBounds(clipX - side / 2, clipY - side / 2,
-                    clipX - side / 2 + side, clipY - side / 2 + side);
-            send.setBounds(tmpRect.right - side, controlsTop, tmpRect.right, tmpRect.bottom);
+            int buttonWidth = dp(org.telegram.ui.Components.ChatActivityEnterView.DEFAULT_HEIGHT);
+            int side = buttonWidth + 2 * dp(7);
+            // Mokagram: follow actual button positions during resize, reply and IME transitions.
+            final View clipButton = composer.getAttachButton();
+            mapComposerBounds(clipButton, attachmentBounds);
+            final View actionButton = composer.getSendButton();
+            mapComposerBounds(actionButton, sendBounds);
+            final int clipLeft = attachmentBounds.centerX() - side / 2;
+            final int clipTop = attachmentBounds.centerY() - side / 2;
+            final int actionRight = sendBounds.right + dp(7);
+            final int actionTop = sendBounds.centerY() - side / 2;
+            final View reply = composer.getMokaComposerHeader();
+            if (reply != null) {
+                mapComposerBounds(reply, headerBounds);
+                final int divider = Math.min(headerBounds.bottom, tmpRect.bottom - side + dp(7));
+                if (divider - tmpRect.top >= dp(32)) {
+                    headerBounds.set(tmpRect.left, tmpRect.top, tmpRect.right, divider + dp(5));
+                    header.setBounds(headerBounds);
+                    header.setAlpha(blurredBackgroundDrawable.getAlpha());
+                    header.draw(canvas);
+                    tmpRect.top = divider - dp(5);
+                } else {
+                    headerBounds.setEmpty();
+                }
+            }
+            attachment.setBounds(clipLeft, clipTop, clipLeft + side, clipTop + side);
+            send.setBounds(actionRight - side, actionTop, actionRight, actionTop + side);
             attachment.setAlpha(blurredBackgroundDrawable.getAlpha());
             send.setAlpha(blurredBackgroundDrawable.getAlpha());
             attachment.draw(canvas);
             send.draw(canvas);
-            tmpRect.inset(dp(49), 0);
+            tmpRect.left = clipLeft + side - dp(2);
+            tmpRect.right = actionRight - side + dp(2);
         }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
@@ -392,7 +433,8 @@ public class ChatInputViewsContainer extends FrameLayout {
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
                 || split && attachment.getAlpha() == 255
-                    && (attachment.getBounds().contains(x, y) || send.getBounds().contains(x, y))
+                    && (attachment.getBounds().contains(x, y) || send.getBounds().contains(x, y)
+                        || headerBounds.contains(x, y))
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }
