@@ -224,6 +224,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     private float[] stickerStyle;
+    private float[] profilePalette;
 
     float[] getStickerStyle() {
         return stickerStyle;
@@ -425,6 +426,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     void setStickerStyle(float[] style) {
+        if (profilePalette != null) style = profilePalette;
         stickerStyle = style;
         updateDiamondSpriteTint();
         balanceView.invalidate();
@@ -707,6 +709,9 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     public void setProfileCard(int account, TLRPC.User user, TL_wallet.card profileCard) {
+        profilePalette = user != null && user.id == org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()
+                ? org.telegram.ui.mokagram.MokaAppearance.card(account) : null;
+        if (profilePalette != null) setStickerStyle(profilePalette);
         setCardHolder(UserObject.getUserName(user).toUpperCase(Locale.ROOT));
         if (!TextUtils.isEmpty(profileCard.address)) {
             setCardNumber(formatAddress(profileCard.address.toUpperCase(Locale.ROOT)));
