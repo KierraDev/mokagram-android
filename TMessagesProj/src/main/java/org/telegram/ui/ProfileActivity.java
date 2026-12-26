@@ -2858,11 +2858,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         });
                     }
                 } else if (id == MOKA_PROFILE_SHOT) {
-                    if (mokaCanCaptureProfile()) {
-                        int height = (int) (ActionBar.getCurrentActionBarHeight()
-                                + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
-                                + extraHeight + searchTransitionOffset);
-                        org.telegram.ui.mokagram.MokagramQuoteActivity.previewProfile(ProfileActivity.this, fragmentView, height);
+                    if (mokaCanCaptureProfile() && avatarImage != null) {
+                        TLRPC.User user = userId > 0 ? getMessagesController().getUser(userId) : null;
+                        if (user != null || currentChat != null) {
+                            org.telegram.ui.mokagram.MokagramQuoteActivity.previewProfile(ProfileActivity.this,
+                                    user != null ? user : currentChat, avatarImage.getImageReceiver(),
+                                    user != null ? UserObject.getUserName(user) : currentChat.title,
+                                    user != null ? UserObject.getPublicUsername(user) : ChatObject.getPublicUsername(currentChat),
+                                    user != null ? (userInfo == null ? null : userInfo.about) : (chatInfo == null ? null : chatInfo.about),
+                                    nameTextView[1]);
+                        }
                     }
                 } else if (id == edit_info) {
                     presentFragment(new UserInfoActivity());

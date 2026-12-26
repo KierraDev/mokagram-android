@@ -10,8 +10,18 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.text.TextUtils;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -26,6 +36,7 @@ import androidx.core.content.FileProvider;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -35,8 +46,10 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.messenger.mokagram.QuoteRenderer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.TLObject;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BulletinFactory;
@@ -90,26 +103,132 @@ public final class MokagramQuoteActivity extends BaseFragment {
                 && !org.telegram.messenger.mokagram.StreamerMode.isCaptureHidden();
     }
 
-    public static void previewProfile(BaseFragment owner, View view, int header) {
+    public static void previewProfile(BaseFragment owner, TLObject peer, ImageReceiver avatar,
+                                      String name, String username, String about, SimpleTextView profileTitle) {
         Activity activity = owner.getParentActivity();
-        if (!canCapture(activity) || view == null || view.getWidth() <= 0) return;
-        int height = Math.min(header, view.getHeight());
-        if (height < dp(96)) {
-            android.widget.Toast.makeText(activity, MokaUi.str(activity, "MokaShotBlocked"), android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (!canCapture(activity)) return;
+        ImageReceiver.BitmapHolder photo = avatar.getBitmapSafe();
         try {
-            float scale = Math.min(1f, 1440f / Math.max(view.getWidth(), height));
-            Bitmap image = Bitmap.createBitmap(Math.round(view.getWidth() * scale), Math.round(height * scale), Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(image);
-            canvas.scale(scale, scale);
-            view.draw(canvas);
             MokagramQuoteActivity preview = new MokagramQuoteActivity(0, Collections.emptyList());
-            preview.profileShot = image;
+            preview.profileShot = drawProfileCard(owner, peer, photo, name, username, about, profileTitle);
             owner.presentFragment(preview);
         } catch (RuntimeException error) {
+            FileLog.e(error);
             android.widget.Toast.makeText(activity, MokaUi.str(activity, "MokaShotBlocked"), android.widget.Toast.LENGTH_SHORT).show();
+        } finally {
+            if (photo != null) photo.release();
         }
+    }
+
+    private static Bitmap drawProfileCard(BaseFragment owner, TLObject peer, ImageReceiver.BitmapHolder photo,
+                                          String name, String username, String about, SimpleTextView profileTitle) {
+        final int width = 320;
+        final int inset = 24;
+        final int textWidth = width - 2 * inset;
+        final Theme.ResourcesProvider colors = owner.getResourceProvider();
+        final Bitmap original = photo == null ? null : photo.bitmap;
+        Bitmap image = original;
+        if (image != null && !image.isRecycled() && android.os.Build.VERSION.SDK_INT >= 26
+                && image.getConfig() == Bitmap.Config.HARDWARE) {
+            image = image.copy(Bitmap.Config.ARGB_8888, false);
+        }
+        final boolean hasPhoto = image != null && !image.isRecycled();
+        final boolean hasHandle = !TextUtils.isEmpty(username);
+        final int titleTop = width - 10 - 30 - (hasHandle ? 26 : 0);
+        final String bio = about == null ? "" : about.trim();
+        TextPaint bioPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        bioPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, colors));
+        bioPaint.setTextSize(13);
+        bioPaint.setTypeface(AndroidUtilities.mokaRegular());
+        StaticLayout bioLayout = bio.isEmpty() ? null : StaticLayout.Builder
+                .obtain(bio, 0, bio.length(), bioPaint, textWidth)
+                .setIncludePad(false).setMaxLines(18).setEllipsize(TextUtils.TruncateAt.END).build();
+        final int height = width + (bioLayout == null ? 0 : bioLayout.getHeight() + 32);
+        Bitmap result = Bitmap.createBitmap(3 * width, 3 * height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(result);
+        canvas.scale(3, 3);
+        Path clip = new Path();
+        clip.addRoundRect(0, 0, width, height, 24, 24, Path.Direction.CW);
+        canvas.clipPath(clip);
+        canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, colors));
+        Paint cover = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        if (hasPhoto) {
+            final int size = Math.min(image.getWidth(), image.getHeight());
+            final int x = (image.getWidth() - size) / 2;
+            final int y = (image.getHeight() - size) / 2;
+            canvas.save();
+            canvas.rotate(photo.orientation, width / 2f, width / 2f);
+            canvas.drawBitmap(image, new Rect(x, y, x + size, y + size), new Rect(0, 0, width, width), cover);
+            canvas.restore();
+            if (image != original) image.recycle();
+            cover.setShader(new LinearGradient(0, titleTop - 44, 0, width,
+                    new int[]{0x00000000, 0xa6101014, 0xeb101014}, new float[]{0f, .52f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, titleTop - 44, width, width, cover);
+        } else {
+            cover.setColor(Theme.getColor(Theme.key_windowBackgroundGray, colors));
+            canvas.drawRect(0, 0, width, width, cover);
+            AvatarDrawable fallback = new AvatarDrawable();
+            fallback.setInfo(owner.getCurrentAccount(), peer);
+            int left = (width - 96) / 2;
+            int top = (titleTop - 96) / 2;
+            fallback.setBounds(left, top, left + 96, top + 96);
+            fallback.draw(canvas);
+        }
+        TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        text.setTypeface(AndroidUtilities.bold());
+        text.setTextSize(22);
+        text.setColor(hasPhoto ? Color.WHITE : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
+        final Drawable left = profileTitle == null ? null : profileTitle.getLeftDrawable();
+        final Drawable status = profileTitle == null ? null : profileTitle.getRightDrawable();
+        final float leftMark = profileMarkWidth(left);
+        final float rightMark = profileMarkWidth(status);
+        final int titleLeft = inset + (leftMark > 0 ? Math.round(leftMark) + 6 : 0);
+        final int titleWidth = width - inset - titleLeft - (rightMark > 0 ? Math.round(rightMark) + 4 : 0);
+        final float nameEnd = drawProfileLine(canvas, name, text, titleLeft, titleTop, titleWidth, 30);
+        drawProfileMark(canvas, left, inset, titleTop + 15);
+        drawProfileMark(canvas, status, titleLeft + nameEnd + 4, titleTop + 15);
+        if (hasHandle) {
+            text.setTypeface(AndroidUtilities.mokaRegular());
+            text.setTextSize(15);
+            text.setColor(hasPhoto ? 0xd7ffffff : bioPaint.getColor());
+            drawProfileLine(canvas, "@" + username, text, inset, titleTop + 34, textWidth, 22);
+        }
+        if (bioLayout != null) {
+            canvas.save();
+            canvas.translate(inset, width + 16);
+            bioLayout.draw(canvas);
+            canvas.restore();
+        }
+        return result;
+    }
+
+    private static float drawProfileLine(Canvas canvas, String line, TextPaint text, int x, int y, int width, int height) {
+        if (TextUtils.isEmpty(line)) return 0;
+        StaticLayout layout = StaticLayout.Builder.obtain(line, 0, line.length(), text, width)
+                .setIncludePad(false).setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
+        canvas.save();
+        canvas.translate(x, y + (height - layout.getHeight()) / 2f);
+        layout.draw(canvas);
+        canvas.restore();
+        return layout.getLineRight(0);
+    }
+
+    private static float profileMarkWidth(Drawable mark) {
+        if (mark == null || mark.getBounds().isEmpty()) return 0;
+        Rect bounds = mark.getBounds();
+        return Math.min(42f, 20f * bounds.width() / bounds.height());
+    }
+
+    private static void drawProfileMark(Canvas canvas, Drawable mark, float x, float centerY) {
+        final float width = profileMarkWidth(mark);
+        if (width <= 0) return;
+        Rect bounds = mark.getBounds();
+        float scale = width / bounds.width();
+        canvas.save();
+        canvas.translate(x - bounds.left * scale, centerY - bounds.exactCenterY() * scale);
+        canvas.scale(scale, scale);
+        mark.draw(canvas);
+        canvas.restore();
     }
 
     public MokagramQuoteActivity(long dialogId, List<MessageObject> messages) {
@@ -163,6 +282,7 @@ public final class MokagramQuoteActivity extends BaseFragment {
             root.addView(host, LayoutHelper.createLinear(-1,0,1f));
         } else {
             ScrollView scroll = new ScrollView(context);
+            scroll.setFillViewport(profileShot != null);
             LinearLayout previewBox = new LinearLayout(context);
             previewBox.setGravity(Gravity.CENTER);
             previewBox.setPadding(dp(16), dp(16), dp(16), dp(16));
