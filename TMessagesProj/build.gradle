@@ -234,7 +234,7 @@ android {
     defaultConfig {
         if (providers.gradleProperty('telegramUpstreamApps').orNull != 'true') {
             ndk {
-                abiFilters rootProject.ext.mokagramAbi
+                abiFilters.addAll(rootProject.ext.mokagramAbis)
             }
             externalNativeBuild.cmake.arguments '-DCMAKE_JOB_POOLS=mokagram_compile=2', '-DCMAKE_JOB_POOL_COMPILE=mokagram_compile'
         }

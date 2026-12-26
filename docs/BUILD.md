@@ -61,6 +61,8 @@ sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmak
 | `-PmokagramAbi=x86_64` | x86_64 | Android 7.0 (API 24) | 3.12 |
 | `-PmokagramAbi=x86_64 -PmokagramAndroid6=true` | x86_64 | Android 6.0 (API 23) | 3.12 |
 | `-PmokagramAbi=x86` | x86 32-bit | Android 6.0 (API 23) | 3.11 |
+| `-PmokagramAbi=universal` | arm64-v8a, x86_64 | Android 7.0 (API 24) | 3.12 |
+| `-PmokagramAbi=universal -PmokagramAndroid6=true` | arm64-v8a, armeabi-v7a, x86_64, x86 | Android 6.0 (API 23) | 3.11 |
 
 Передайте параметры в `scripts/build-apk.sh release`. Каждый запуск создаёт APK для одной архитектуры. Копируйте готовый файл под отдельным именем, прежде чем собирать следующую архитектуру. Для современных 64-битных сборок используется Chaquopy 17 с поддержкой страниц памяти 16 КБ. Сборка для Android 6 использует Chaquopy 15, поэтому на устройствах с 16 КБ следует выбирать современный APK.
 

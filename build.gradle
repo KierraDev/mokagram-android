@@ -22,11 +22,14 @@ repositories {
 }
 
 ext.mokagramAbi = providers.gradleProperty('mokagramAbi').getOrElse('arm64-v8a')
-if (!(mokagramAbi in ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'])) {
+if (!(mokagramAbi in ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'])) {
     throw new GradleException("Unsupported mokaGram ABI: ${mokagramAbi}")
 }
 ext.mokagramLegacyRuntime = mokagramAbi in ['armeabi-v7a', 'x86'] ||
         providers.gradleProperty('mokagramAndroid6').getOrElse('false').toBoolean()
+ext.mokagramAbis = mokagramAbi == 'universal'
+        ? (mokagramLegacyRuntime ? ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'] : ['arm64-v8a', 'x86_64'])
+        : [mokagramAbi]
 
 // Strip JLatexMath fonts we don't ship (transitive AAR assets from
 // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
