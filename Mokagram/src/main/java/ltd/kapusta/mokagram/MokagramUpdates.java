@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.LaunchActivity;
@@ -78,15 +79,15 @@ final class MokagramUpdates {
                 || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter) return;
         Uri download = pendingDownload;
         AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(activity.getString(R.string.MokagramUpdateTitle))
-                .setMessage(activity.getString(R.string.MokagramUpdateMessage, pendingVersion))
-                .setPositiveButton(activity.getString(R.string.MokagramUpdateDownload), (d, which) -> {
+                .setTitle(LocaleController.getString("MokagramUpdateTitle", R.string.MokagramUpdateTitle))
+                .setMessage(LocaleController.formatString("MokagramUpdateMessage", R.string.MokagramUpdateMessage, pendingVersion))
+                .setPositiveButton(LocaleController.getString("MokagramUpdateDownload", R.string.MokagramUpdateDownload), (d, which) -> {
                     try {
                         activity.startActivity(new Intent(Intent.ACTION_VIEW, download));
                     } catch (ActivityNotFoundException ignored) {
                     }
                 })
-                .setNegativeButton(activity.getString(R.string.MokagramUpdateLater), null)
+                .setNegativeButton(LocaleController.getString("MokagramUpdateLater", R.string.MokagramUpdateLater), null)
                 .show();
         if (dialog != null) {
             pendingVersion = null;

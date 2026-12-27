@@ -46,8 +46,9 @@ def main():
     parser.add_argument("apk", nargs="*", type=Path)
     args = parser.parse_args()
     res = Path(__file__).resolve().parents[1] / "TMessagesProj/src/main/res"
-    keys = moka_keys(res / "values/strings.xml")
-    ru_keys = moka_keys(res / "values-ru/strings.xml")
+    app_res = Path(__file__).resolve().parents[1] / "Mokagram/src/main/res"
+    keys = moka_keys(res / "values/strings.xml") | moka_keys(app_res / "values/strings.xml")
+    ru_keys = moka_keys(res / "values-ru/strings.xml") | moka_keys(app_res / "values-ru/strings.xml")
     if not keys or keys != ru_keys:
         parser.exit(1, f"Missing localized strings: {sorted(keys ^ ru_keys)}\n")
     for apk in args.apk:
