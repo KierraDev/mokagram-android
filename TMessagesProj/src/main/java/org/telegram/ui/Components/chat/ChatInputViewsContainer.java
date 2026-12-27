@@ -273,6 +273,7 @@ public class ChatInputViewsContainer extends FrameLayout {
     private final Rect tmpRect = new Rect();
     private final Rect attachmentBounds = new Rect();
     private final Rect sendBounds = new Rect();
+    private final Rect emojiBounds = new Rect();
     private final Rect headerBounds = new Rect();
     private final RectF tmpRectF = new RectF();
 
@@ -345,7 +346,11 @@ public class ChatInputViewsContainer extends FrameLayout {
             attachment.draw(canvas);
             send.draw(canvas);
             tmpRect.left = clipLeft + side - dp(2);
-            tmpRect.right = actionRight - side + dp(2);
+            mapComposerBounds(composer.getEmojiButton(), emojiBounds);
+            // Mokagram: keep the emoji inside the curve while leaving a gap to the action.
+            final int gapLimit = actionRight - side + dp(10);
+            final int emojiInset = emojiBounds.centerX() + dp(27);
+            tmpRect.right = Math.min(gapLimit, Math.max(actionRight - side + dp(2), emojiInset));
         }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
