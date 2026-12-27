@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.util.Map;
 
 public final class MokagramApplication extends ApplicationLoader {
+    private MokagramUpdates updates;
     @Override
     protected String onGetApplicationId() {
         return BuildConfig.APPLICATION_ID;
@@ -17,6 +18,7 @@ public final class MokagramApplication extends ApplicationLoader {
     @Override
     public void onCreate() {
         super.onCreate();
+        updates = new MokagramUpdates(this);
         installFont();
         org.telegram.messenger.mokagram.MokaPlugins.engine = (source, command, argument, locale, settings) -> {
             if (!com.chaquo.python.Python.isStarted()) {
@@ -26,6 +28,11 @@ public final class MokagramApplication extends ApplicationLoader {
                     .callAttr("dispatch", source, command, argument, locale, settings).toString();
         };
         org.telegram.messenger.mokagram.Badges.start();
+    }
+
+    @Override
+    public void onResume() {
+        if (updates != null) updates.onResume();
     }
 
     // Nunito вместо системного Roboto во всём клиенте (как шрифт из exteraGram)

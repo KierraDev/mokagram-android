@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MokagramUpdateTitle">Обновление mokaGram</string>
+    <string name="MokagramUpdateMessage">Доступна версия %1$s. Скачать APK для этого устройства с GitHub?</string>
+    <string name="MokagramUpdateDownload">Скачать APK</string>
+    <string name="MokagramUpdateLater">Позже</string>
+</resources>

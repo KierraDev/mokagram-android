@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="AppName">mokaGram</string>
+    <string name="MokagramUpdateTitle">mokaGram update</string>
+    <string name="MokagramUpdateMessage">Version %1$s is available. Download the APK for this device from GitHub?</string>
+    <string name="MokagramUpdateDownload">Download APK</string>
+    <string name="MokagramUpdateLater">Later</string>
     <color name="mokagram_icon_bg">#282828</color>
 </resources>
