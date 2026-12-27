@@ -43,8 +43,8 @@ android {
         applicationId 'ltd.kapusta.mokagram'
         minSdk legacyRuntime ? 23 : 24
         targetSdk 36
-        versionCode Integer.parseInt(APP_VERSION_CODE) + 3
-        versionName APP_VERSION_NAME + '-moka.4'
+        versionCode Integer.parseInt(APP_VERSION_CODE) + 4
+        versionName APP_VERSION_NAME + '-moka.5'
         multiDexEnabled true
         ndk {
             abiFilters.addAll(apkAbis)
