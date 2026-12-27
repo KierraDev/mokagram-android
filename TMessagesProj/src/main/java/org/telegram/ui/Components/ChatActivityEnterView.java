@@ -2687,8 +2687,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (exchange
                         && attachButton.getLeft() > emojiButton.getLeft()) {
                     int shift = attachButton.getLeft() - emojiButton.getLeft();
+                    int inset = dp(4);
                     attachButton.offsetLeftAndRight(-shift);
-                    emojiButton.offsetLeftAndRight(shift);
+                    emojiButton.offsetLeftAndRight(shift - inset);
+                    if (attachLayout != null) attachLayout.offsetLeftAndRight(-inset);
+                    if (scheduledButton != null) scheduledButton.offsetLeftAndRight(-inset);
                 }
                 if (!animationParamsX.isEmpty()) {
                     for (int i = 0; i < getChildCount(); i++) {
@@ -4752,15 +4755,18 @@ public class ChatActivityEnterView extends FrameLayout implements
                 && messageEditText != null && messageEditText.getVisibility() == VISIBLE
                 && !isEditingMessage() && !isRecordingAudioVideo()
                 && (senderSelectView == null || senderSelectView.getVisibility() != VISIBLE)
-                && emojiButton.getVisibility() == VISIBLE && emojiButton.getAlpha() > .99f
-                && attachButton.getVisibility() == VISIBLE && attachButton.getAlpha() > .99f
-                && Math.abs(attachButton.getTranslationX()) < dp(2)
+                && emojiButton.getVisibility() == VISIBLE
+                && attachButton.getVisibility() == VISIBLE
                 && attachButton.getLeft() < emojiButton.getLeft()
                 && sendButton != null && sendButton.width() <= dp(DEFAULT_HEIGHT + 1);
     }
 
     public View getMokaComposerHeader() {
         return isTopViewVisible() ? topView : null;
+    }
+
+    public View getMokaComposerActionSlot() {
+        return sendButtonContainer;
     }
 
     public boolean shouldDrawBackground = true;
@@ -8917,7 +8923,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         // Mokagram: the emoji control keeps its slot when the keyboard opens.
         if (mokaSplitComposer) {
-            layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(54));
+            layoutParams.rightMargin = Math.max(layoutParams.rightMargin + dp(4), dp(54));
         }
         if (oldRightMargin != layoutParams.rightMargin) {
             messageEditText.setLayoutParams(layoutParams);

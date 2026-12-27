@@ -273,7 +273,6 @@ public class ChatInputViewsContainer extends FrameLayout {
     private final Rect tmpRect = new Rect();
     private final Rect attachmentBounds = new Rect();
     private final Rect sendBounds = new Rect();
-    private final Rect emojiBounds = new Rect();
     private final Rect headerBounds = new Rect();
     private final RectF tmpRectF = new RectF();
 
@@ -319,8 +318,8 @@ public class ChatInputViewsContainer extends FrameLayout {
             // Mokagram: follow actual button positions during resize, reply and IME transitions.
             final View clipButton = composer.getAttachButton();
             mapComposerBounds(clipButton, attachmentBounds);
-            final View actionButton = composer.getSendButton();
-            mapComposerBounds(actionButton, sendBounds);
+            // Mokagram: the mic, camera and send glyphs animate inside a fixed action slot.
+            mapComposerBounds(composer.getMokaComposerActionSlot(), sendBounds);
             final int clipLeft = attachmentBounds.centerX() - side / 2;
             final int clipTop = attachmentBounds.centerY() - side / 2;
             final int actionRight = sendBounds.right + dp(7);
@@ -346,11 +345,7 @@ public class ChatInputViewsContainer extends FrameLayout {
             attachment.draw(canvas);
             send.draw(canvas);
             tmpRect.left = clipLeft + side - dp(2);
-            mapComposerBounds(composer.getEmojiButton(), emojiBounds);
-            // Mokagram: keep the emoji inside the curve while leaving a gap to the action.
-            final int gapLimit = actionRight - side + dp(10);
-            final int emojiInset = emojiBounds.centerX() + dp(27);
-            tmpRect.right = Math.min(gapLimit, Math.max(actionRight - side + dp(2), emojiInset));
+            tmpRect.right = actionRight - side + dp(10);
         }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
