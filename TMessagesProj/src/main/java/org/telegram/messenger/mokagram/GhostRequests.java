@@ -34,6 +34,7 @@ public final class GhostRequests {
         if (request instanceof TLRPC.TL_messages_readHistory
                 || request instanceof TLRPC.TL_channels_readHistory
                 || request instanceof TLRPC.TL_messages_readDiscussion
+                || request instanceof TLRPC.TL_messages_readSavedHistory
                 || request instanceof TLRPC.TL_messages_readEncryptedHistory
                 || request instanceof TLRPC.TL_messages_readMessageContents
                 || request instanceof TLRPC.TL_channels_readMessageContents
@@ -55,6 +56,8 @@ public final class GhostRequests {
             peer = ((TLRPC.TL_messages_readHistory) request).peer;
         } else if (request instanceof TLRPC.TL_messages_readDiscussion) {
             peer = ((TLRPC.TL_messages_readDiscussion) request).peer;
+        } else if (request instanceof TLRPC.TL_messages_readSavedHistory) {
+            peer = ((TLRPC.TL_messages_readSavedHistory) request).parent_peer;
         } else if (request instanceof TLRPC.TL_messages_readMentions) {
             peer = ((TLRPC.TL_messages_readMentions) request).peer;
         } else if (request instanceof TLRPC.TL_messages_readReactions) {

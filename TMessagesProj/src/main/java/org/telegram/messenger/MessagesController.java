@@ -14719,9 +14719,8 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
-        if (MokagramSettings.hidesRead(dialogId)) {
-            return;
-        }
+        // Mokagram: update local unread state without scheduling a receipt in Ghost Mode.
+        final boolean localOnly = MokagramSettings.hidesRead(dialogId);
 
         boolean createReadTask;
 
@@ -14831,7 +14830,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     getNotificationsController().processDialogsUpdateRead(dialogsToUpdate);
                 }));
 
-                if (chat != null && chat.ttl > 0) {
+                if (!localOnly && chat != null && chat.ttl > 0) {
                     int serverTime = Math.max(getConnectionsManager().getCurrentTime(), maxDate);
                     getMessagesStorage().createTaskForSecretChat(chat.id, maxDate, serverTime, 0, null);
                 }
@@ -14845,7 +14844,7 @@ public class MessagesController extends BaseController implements NotificationCe
             monoForumPeerId = 0;
         }
 
-        if (createReadTask) {
+        if (createReadTask && !localOnly) {
             Utilities.stageQueue.postRunnable(() -> {
                 ReadTask currentReadTask;
                 if (threadId != 0) {
