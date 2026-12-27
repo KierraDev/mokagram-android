@@ -28,9 +28,8 @@ jobs:
       - run: scripts/test-logic.sh
       - name: Initialize Java and resource dependencies
         run: git submodule update --init --depth 1 --jobs 4 TMessagesProj/lib/jlatexmath TMessagesProj_Modules/media
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"'
       - name: Compile Android code without packaging
         run: ./gradlew :Mokagram:compileDebugJavaWithJavac --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g
   apk:
@@ -57,9 +56,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"'
       - name: Configure release signing
         if: inputs.variant == 'release'
         run: |
