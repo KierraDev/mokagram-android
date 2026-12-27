@@ -3972,6 +3972,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     public void onRenderedFirstFrame() {
                     }
                 });
+                if (messageObject.isMusic()) audioPlayer.enableSongSpectrum();
                 audioPlayer.setAudioVisualizerDelegate(new VideoPlayer.AudioVisualizerDelegate() {
                     @Override
                     public void onVisualizerUpdate(boolean playing, boolean animate, float[] values) {
@@ -4214,6 +4215,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     public long getCurrentPosition() {
         if (playingMessageObject == null) return -1;
         return getProgressMs(playingMessageObject);
+    }
+
+    public boolean sampleSongSpectrum(float[] bands) {
+        return audioPlayer != null && playingMessageObject != null && playingMessageObject.isMusic()
+                && audioPlayer.sampleSongSpectrum(bands);
     }
 
     public ChromecastMediaVariations getCurrentChromecastMedia() {

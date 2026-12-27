@@ -41,7 +41,7 @@ final class MokaMusicIsland {
     private final PopupWindow window;
     private final LinearLayout panel;
     private final ImageView cover, play;
-    private final PlayPauseDrawable glyph = new PlayPauseDrawable(26);
+    private final PlayPauseDrawable glyph = new PlayPauseDrawable(30);
     private final TextView title, artist, elapsed, remaining;
     private final View spectrum;
     private final SeekBar seek;
@@ -116,6 +116,9 @@ final class MokaMusicIsland {
         seek.setProgressTintList(ColorStateList.valueOf(0xfff5f5f7));
         seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x42ffffff));
         seek.setThumbTintList(ColorStateList.valueOf(0xfff5f5f7));
+        GradientDrawable thumb = MokaUi.roundRect(0xfff5f5f7, 2);
+        thumb.setSize(dp(3), dp(12));
+        seek.setThumb(thumb);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onStartTrackingTouch(SeekBar bar) {
                 dragging = true;
@@ -146,9 +149,9 @@ final class MokaMusicIsland {
         ImageView next = MokagramPlayerActivity.skipButton(c, true, v -> skip(true));
         play = new ImageView(c);
         play.setImageDrawable(glyph);
-        play.setColorFilter(0xff161618);
+        play.setColorFilter(0xfff5f5f7);
         play.setScaleType(ImageView.ScaleType.CENTER);
-        play.setBackground(buttonSurface(0xfff5f5f7, 28));
+        play.setBackground(buttonSurface(0x1affffff, 28));
         play.setOnClickListener(v -> {
             if (track == null || track != media.getPlayingMessageObject() || media.isDownloadingCurrentMessage()) return;
             if (media.isMessagePaused()) media.playMessage(track);

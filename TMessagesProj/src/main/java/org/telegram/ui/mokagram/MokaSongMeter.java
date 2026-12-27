@@ -1,6 +1,7 @@
 package org.telegram.ui.mokagram;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
@@ -10,22 +11,54 @@ import android.os.SystemClock;
 import android.view.View;
 
 import org.telegram.messenger.mokagram.SongSpectrum;
+import org.telegram.messenger.MediaController;
+import org.telegram.messenger.audioinfo.AudioInfo;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 /** Passive in-app meter. Never attach to the global mix or request a permission. */
 public final class MokaSongMeter extends View {
+    interface Source { boolean sample(float[] bands); }
+
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint surface = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix transform = new Matrix();
-    private final float[] target = new float[SongSpectrum.BANDS];
     private final float[] level = new float[SongSpectrum.BANDS];
-    private long lastFrame;
     private boolean running, listening;
+    private boolean customSource;
+    private Bitmap artwork;
+    private Source source = MediaController.getInstance()::sampleSongSpectrum;
+    private int accent = 0xffe6a079;
 
     public MokaSongMeter(Context context) {
         super(context);
         surface.setColor(0xff151517);
+    }
+
+    void setSource(Source source) {
+        this.source = source;
+        customSource = true;
+        java.util.Arrays.fill(level, 0);
+        invalidate();
+    }
+
+    void setArtwork(Bitmap cover, int[] colors) {
+        if (artwork == cover) return;
+        artwork = cover;
+        if (cover == null || cover.isRecycled()
+                || android.os.Build.VERSION.SDK_INT >= 26 && cover.getConfig() == Bitmap.Config.HARDWARE) {
+            setAccent(0xffe6a079);
+            return;
+        }
+        int[] palette = colors == null ? MotionCoverController.extractColors(cover) : colors;
+        setAccent(androidx.core.graphics.ColorUtils.blendARGB(palette[0], 0xffffffff, .44f));
+    }
+
+    void setAccent(int color) {
+        if (accent == color) return;
+        accent = color;
+        updateInk(getWidth());
+        invalidate();
     }
 
     private MokaMusicIsland island;
@@ -49,6 +82,10 @@ public final class MokaSongMeter extends View {
     }
 
     public void setPlaying(boolean active) {
+        if (active && !customSource) {
+            AudioInfo info = MediaController.getInstance().getAudioInfo();
+            setArtwork(info == null ? null : info.getSmallCover() != null ? info.getSmallCover() : info.getCover(), null);
+        }
         if (active != running) {
             running = active;
             invalidate();
@@ -96,13 +133,17 @@ public final class MokaSongMeter extends View {
         SongSpectrum.listen(false);
         listening = false;
         java.util.Arrays.fill(level, 0f);
-        java.util.Arrays.fill(target, 0f);
         invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        updateInk(w);
+    }
+
+    private void updateInk(int w) {
         if (w > 0) ink.setShader(new LinearGradient(0, 0, w, 0,
-                new int[]{0xffffa167, 0xffffe2bf, 0xfffafafa, 0xffff8c6b},
+                new int[]{accent, androidx.core.graphics.ColorUtils.blendARGB(accent, 0xffffffff, .62f),
+                        0xfffafafa, accent},
                 null, Shader.TileMode.MIRROR));
     }
 
@@ -111,13 +152,15 @@ public final class MokaSongMeter extends View {
         if (getWidth() <= 0) return;
         canvas.save();
         canvas.scale(width / (float) getWidth(), 1);
-        float step = (getWidth() - dp(12)) / (float) level.length;
-        float half = step * .32f;
+        final float left = dp(6);
+        final float available = Math.max(0, getWidth() - 2 * left);
+        final float bar = available / (2 * level.length - 1);
+        final float span = Math.min(height, dp(18));
         for (int i = 0; i < level.length; i++) {
-            float x = dp(6) + (i + .5f) * step;
-            float y = dp(1.5f) + dp(8) * level[i];
-            if (!running) y = dp(1.5f) + dp(1.2f) * (i % 3);
-            canvas.drawRoundRect(x - half, height * .5f - y, x + half, height * .5f + y, half, half, ink);
+            float x = left + 2 * bar * i;
+            float halfHeight = Math.max(bar, span * (.16f + .84f * level[i])) / 2f;
+            canvas.drawRoundRect(x, height / 2f - halfHeight, x + bar, height / 2f + halfHeight,
+                    bar / 2f, bar / 2f, ink);
         }
         canvas.restore();
     }
@@ -127,23 +170,15 @@ public final class MokaSongMeter extends View {
         float radius = Math.min(cy, dp(12));
         canvas.drawRoundRect(0, cy - radius, w, cy + radius, radius, radius, surface);
         long now = SystemClock.uptimeMillis();
-        float dt = Math.min(80, now - lastFrame);
-        lastFrame = now;
-        boolean fresh = listening && SongSpectrum.sample(now, target);
+        boolean fresh = listening && source.sample(level);
         if (fresh && ink.getShader() != null) {
             transform.setTranslate(w * .55f * (float) Math.sin(now * .0016), 0);
             ink.getShader().setLocalMatrix(transform);
         }
-        boolean moving = false;
-        for (int i = 0; i < level.length; i++) {
-            float goal = fresh ? target[i] : 0;
-            float diff = goal - level[i];
-            level[i] += diff * (1f - (float) Math.exp(-dt / (diff > 0 ? 32f : 125f)));
-            moving |= Math.abs(diff) > .015f;
-        }
+        if (!fresh) java.util.Arrays.fill(level, 0);
         drawLevels(canvas, getWidth(), getHeight());
         if (island != null) island.redrawMeter();
-        if (moving || fresh) postInvalidateOnAnimation();
-        else if (listening) postInvalidateDelayed(48);
+        if (fresh) postInvalidateOnAnimation();
+        else if (listening) postInvalidateDelayed(32);
     }
 }

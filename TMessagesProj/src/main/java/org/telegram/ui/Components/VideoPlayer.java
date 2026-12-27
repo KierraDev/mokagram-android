@@ -57,6 +57,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.TeeAudioProcessor;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.dash.DashMediaSource;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException;
@@ -175,6 +176,16 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     private VideoPlayerDelegate delegate;
     private AudioVisualizerDelegate audioVisualizerDelegate;
+    private volatile SongSpectrum.Timeline songSpectrum;
+
+    public void enableSongSpectrum() {
+        songSpectrum = new SongSpectrum.Timeline();
+    }
+
+    public boolean sampleSongSpectrum(float[] bands) {
+        SongSpectrum.Timeline spectrum = songSpectrum;
+        return spectrum != null && spectrum.sample(bands);
+    }
     private int lastReportedPlaybackState;
     private boolean lastReportedPlayWhenReady;
 
@@ -250,7 +261,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         if (player == null) {
             DefaultRenderersFactory factory;
-            if (audioVisualizerDelegate != null) {
+            if (audioVisualizerDelegate != null || songSpectrum != null) {
                 factory = new AudioVisualizerRenderersFactory(ApplicationLoader.applicationContext);
             } else {
                 factory = new DefaultRenderersFactory(ApplicationLoader.applicationContext);
@@ -1805,13 +1816,47 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 @NonNull Context context,
                 boolean enableFloatOutput,
                 boolean enableAudioTrackPlaybackParams) {
-            return new DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
+            final VisualizerBufferSink tap = new VisualizerBufferSink();
+            final AudioSink sink = new DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput && songSpectrum == null)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(new AudioProcessor[]{
-                            new TeeAudioProcessor(new VisualizerBufferSink())
+                            new TeeAudioProcessor(tap)
                     })
                     .build();
+            if (songSpectrum == null) return sink;
+            return new ForwardingAudioSink(sink) {
+                private ByteBuffer pending;
+                private int initialPosition;
+
+                @Override
+                public boolean handleBuffer(ByteBuffer buffer, long presentationTimeUs, int encodedAccessUnitCount)
+                        throws InitializationException, WriteException {
+                    if (pending != buffer) {
+                        pending = buffer;
+                        initialPosition = buffer.position();
+                    }
+                    tap.presentationTimeUs = presentationTimeUs;
+                    tap.byteOffset = buffer.position() - initialPosition;
+                    boolean consumed = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
+                    if (consumed) pending = null;
+                    return consumed;
+                }
+
+                @Override
+                public long getCurrentPositionUs(boolean sourceEnded) {
+                    long position = super.getCurrentPositionUs(sourceEnded);
+                    songSpectrum.setCursor(position);
+                    return position;
+                }
+
+                @Override
+                public void flush() {
+                    pending = null;
+                    songSpectrum.clear();
+                    super.flush();
+                }
+            };
         }
     }
 
@@ -1839,25 +1884,25 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         }
 
         // Mokagram: tap the existing decoder without consuming its buffer or using a microphone.
-        private int rate, stride, filled;
+        private int rate, stride, filled, byteOffset;
+        private long presentationTimeUs;
         private final float[] mono = new float[BUFFER_SIZE];
-        private final float[] window = makeWindow();
-        private float[] makeWindow() {
-            float[] w = new float[BUFFER_SIZE];
-            for (int i = 0; i < w.length; i++)
-                w[i] = (float)(.5 - .5*Math.cos(2*Math.PI*i/(w.length-1)));
-            return w;
-        }
         private void capture(ByteBuffer b) {
-            if (stride <= 0 || !SongSpectrum.wanted()) return;
+            final SongSpectrum.Timeline spectrum = songSpectrum;
+            if (spectrum == null || stride <= 0 || rate <= 0 || !SongSpectrum.wanted()) {
+                filled = 0;
+                return;
+            }
             for (int i = b.position(); i <= b.limit()-stride; i += stride) {
-                int sample = (b.get(i)&255) | (b.get(i+1)<<8);
-                if (stride >= 4) sample = (sample + ((b.get(i+2)&255) | (b.get(i+3)<<8))) / 2;
-                mono[filled] = sample * window[filled] / 32768f;
+                int sample = 0;
+                for (int channel = 0; channel < stride; channel += 2) {
+                    sample += (b.get(i + channel) & 255) | (b.get(i + channel + 1) << 8);
+                }
+                mono[filled] = sample / (16384f * stride);
                 if (++filled == BUFFER_SIZE) {
                     filled = 0;
-                    fft.forward(mono);
-                    SongSpectrum.publish(fft.getSpectrumReal(),fft.getSpectrumImaginary(),rate,android.os.SystemClock.uptimeMillis());
+                    long centerFrame = (byteOffset + i - b.position()) / stride - BUFFER_SIZE / 2L;
+                    spectrum.publish(mono, rate, presentationTimeUs + centerFrame * 1_000_000L / rate);
                 }
             }
         }
@@ -1866,6 +1911,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void handleBuffer(ByteBuffer buffer) {
+            capture(buffer);
             if (audioVisualizerDelegate == null) {
                 return;
             }
@@ -1877,7 +1923,6 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
 
-            capture(buffer);
             if (!audioVisualizerDelegate.needUpdate()) {
                 return;
             }
