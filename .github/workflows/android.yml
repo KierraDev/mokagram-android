@@ -37,12 +37,18 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.variant == 'release' && '[{"label":"arm64-v8a-android7plus","abi":"arm64-v8a","legacy":"false"},{"label":"universal-android7plus","abi":"universal","legacy":"false"},{"label":"universal-android6plus","abi":"universal","legacy":"true"}]' || '[{"label":"arm64-v8a-android7plus","abi":"arm64-v8a","legacy":"false"}]') }}
     env:
       TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
       MOKAGRAM_KEYSTORE_BASE64: ${{ secrets.MOKAGRAM_KEYSTORE_BASE64 }}
       MOKAGRAM_KEYSTORE_PASSWORD: ${{ secrets.MOKAGRAM_KEYSTORE_PASSWORD }}
       APK_VARIANT: ${{ inputs.variant }}
+      APK_ABI: ${{ matrix.abi }}
+      APK_ANDROID6: ${{ matrix.legacy }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +66,7 @@ jobs:
           python3 - <<'PY'
           import base64, os
           from pathlib import Path
-          encoded = os.environ.get('MOKAGRAM_KEYSTORE_BASE64', '')
+          encoded = os.environ.get('MOKAGRAM_KEYSTORE_BASE64', '').strip()
           password = os.environ.get('MOKAGRAM_KEYSTORE_PASSWORD', '')
           if not encoded or not password:
               raise SystemExit('Configure MOKAGRAM_KEYSTORE_BASE64 and MOKAGRAM_KEYSTORE_PASSWORD repository secrets.')
@@ -72,10 +78,12 @@ jobs:
           config.write_text(f'storeFile={key}\nstorePassword={escaped}\nkeyAlias=mokagram\nkeyPassword={escaped}\n')
           config.chmod(0o600)
           PY
-      - run: scripts/build-apk.sh "$APK_VARIANT" --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g
+      - run: scripts/build-apk.sh "$APK_VARIANT" "-PmokagramAbi=$APK_ABI" "-PmokagramAndroid6=$APK_ANDROID6" --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g
+      - name: Verify the packaged strings
+        run: python3 scripts/check-apk-locales.py Mokagram/build/outputs/apk/"$APK_VARIANT"/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mokagram-arm64-${{ inputs.variant }}
+          name: mokagram-${{ matrix.label }}-${{ inputs.variant }}
           path: Mokagram/build/outputs/apk/${{ inputs.variant }}/*.apk
           if-no-files-found: error
           retention-days: 14
