@@ -15,7 +15,12 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,7 +65,8 @@ public final class LyricsRepository {
             }
         }
         EXEC.execute(() -> {
-            LrcParser.Lyrics res = queryLrclib(cleanTitle, cleanArtist, durationMs);
+            LrcParser.Lyrics res = queryWordLyrics(cleanTitle, cleanArtist, durationMs);
+            if (!res.found) res = queryLrclib(cleanTitle, cleanArtist, durationMs);
             if (!res.found) {
                 String simplifiedTitle = LrcParser.withoutBrackets(cleanTitle);
                 if (!simplifiedTitle.equals(cleanTitle)) {
@@ -79,6 +85,70 @@ public final class LyricsRepository {
         });
     }
 
+    private static LrcParser.Lyrics queryWordLyrics(String title, String artist, long durationMs) {
+        if (durationMs <= 0 || artist.isEmpty()) return LrcParser.Lyrics.empty();
+        try {
+            String url = "https://api.lrcmux.dev/get?level=word&format=json&title=" + encode(title)
+                    + "&artist=" + encode(artist) + "&duration=" + Math.round(durationMs / 1000.0);
+            String body = httpGet(url, "api.lrcmux.dev", 2500);
+            if (body == null) return LrcParser.Lyrics.empty();
+            JSONObject result = new JSONObject(body);
+            JSONObject track = result.getJSONObject("track");
+            int seconds = track.optInt("duration", -1);
+            if (seconds <= 0 || seconds > 86400 || Math.abs(durationMs - seconds * 1000L) > 3000
+                    || !normalize(track.optString("title")).equals(normalize(title))
+                    || !normalize(track.optString("artist")).equals(normalize(artist))
+                    || !"word".equals(result.getJSONObject("meta").optString("level"))) {
+                return LrcParser.Lyrics.empty();
+            }
+            JSONArray entries = result.getJSONArray("lines");
+            List<LrcParser.Line> lines = new ArrayList<>();
+            boolean timed = false;
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject entry = entries.optJSONObject(i);
+                if (entry == null) continue;
+                long start = entry.optLong("start", -1);
+                String text = entry.optString("text").trim();
+                if (start < 0 || start > durationMs || text.length() > 2048) continue;
+                List<LrcParser.Word> words = parseWordTimes(entry.optJSONArray("words"), text, start, durationMs);
+                timed |= !words.isEmpty();
+                lines.add(new LrcParser.Line(start, text, words));
+            }
+            if (!timed) return LrcParser.Lyrics.empty();
+            lines.sort(Comparator.comparingLong(line -> line.timeMs));
+            return new LrcParser.Lyrics(lines, true, true, false);
+        } catch (Exception ignored) {
+            return LrcParser.Lyrics.empty();
+        }
+    }
+
+    private static List<LrcParser.Word> parseWordTimes(JSONArray entries, String text, long start, long durationMs) {
+        List<LrcParser.Word> words = new ArrayList<>();
+        if (entries == null) return words;
+        int nextChar = 0;
+        long lastEnd = start;
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry == null) continue;
+            String word = entry.optString("text").trim();
+            if (word.isEmpty()) continue;
+            int from = text.indexOf(word, nextChar);
+            long first = entry.optLong("start", -1), last = entry.optLong("end", -1);
+            if (from < 0 || first < lastEnd || last <= first || last > durationMs + 3000) {
+                words.clear();
+                break;
+            }
+            nextChar = from + word.length();
+            lastEnd = last;
+            words.add(new LrcParser.Word(from, nextChar, first, last));
+        }
+        return words;
+    }
+
+    private static String normalize(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFKC).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
     private static LrcParser.Lyrics queryLrclib(String trackName, String artistName, long durationMs) {
         try {
             StringBuilder url = new StringBuilder("https://lrclib.net/api/search?track_name=")
@@ -86,7 +156,7 @@ public final class LyricsRepository {
             if (!TextUtils.isEmpty(artistName)) {
                 url.append("&artist_name=").append(encode(artistName));
             }
-            String body = httpGet(url.toString());
+            String body = httpGet(url.toString(), "lrclib.net", 12000);
             if (body == null) {
                 return LrcParser.Lyrics.unavailable();
             }
@@ -146,16 +216,17 @@ public final class LyricsRepository {
         return LrcParser.parsePlain(best.optString("syncedLyrics", ""));
     }
 
-    private static String httpGet(String rawUrl) {
+    private static String httpGet(String rawUrl, String host, int timeoutMs) {
         HttpURLConnection conn = null;
         try {
             Uri uri = Uri.parse(rawUrl);
-            if (!"https".equals(uri.getScheme()) || !"lrclib.net".equals(uri.getHost())) {
+            if (!"https".equals(uri.getScheme()) || !host.equals(uri.getHost())) {
                 return null;
             }
             conn = (HttpURLConnection) new URL(rawUrl).openConnection();
-            conn.setConnectTimeout(12000);
-            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
             conn.setRequestProperty("User-Agent", "mokaGram/1.1 (https://github.com/ecronxy/mokagram-android)");
             if (conn.getResponseCode() != 200) {
                 return null;

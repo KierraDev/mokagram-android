@@ -17,11 +17,19 @@ public class LrcParserTest {
         check(parsed.lines.get(3).timeMs == 25500L && "Chorus".equals(parsed.lines.get(3).text), "Should duplicate Chorus at 25.5s");
 
         check(LrcParser.findActiveLineIndex(parsed.lines, 4000L) == -1, "Before first line");
-        check(LrcParser.findActiveLineIndex(parsed.lines, 5000L) == 0, "With 150ms lookahead");
+        check(LrcParser.findActiveLineIndex(parsed.lines, 5000L) == -1, "Do not switch before the timestamp");
+        check(LrcParser.findActiveLineIndex(parsed.lines, 5100L) == 0, "Switch at the playback timestamp");
         check(LrcParser.findActiveLineIndex(parsed.lines, 20000L) == 2, "At 20s active is 15s chorus");
 
         LrcParser.Lyrics scaled = LrcParser.scaleTimes(parsed, 1.2);
         check(scaled.lines.get(0).timeMs == 6120L, "Should scale timestamps by ratio");
+        LrcParser.Lyrics enhanced = LrcParser.parseLrc("[00:05.0]<00:05.0>One <00:05.5>two<00:06.0>\n[00:08.0]Next");
+        LrcParser.Line line = enhanced.lines.get(0);
+        check("One two".equals(line.text) && line.words.size() == 2, "Remove word markers from display text");
+        check(LrcParser.filledCharacters(line, 5500, 8000) == 4f, "Start the second word on its timestamp");
+        check(LrcParser.filledCharacters(line, 5750, 8000) == 5.5f, "Fill a word according to its own duration");
+        check(LrcParser.seekTimeAt(line, 5) == 5500, "Seek to the selected word");
+        check(LrcParser.scaleTimes(enhanced, 2).lines.get(0).words.get(1).startMs == 11000, "Scale word timestamps");
 
         LrcParser.Lyrics plain = LrcParser.parsePlain("Line A\n[00:10]Line B");
         check(plain.found && !plain.synced, "Plain lyrics fallback");

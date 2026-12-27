@@ -17,10 +17,28 @@ public final class LrcParser {
     public static final class Line {
         public final long timeMs;
         public final String text;
+        public final List<Word> words;
 
         public Line(long timeMs, String text) {
+            this(timeMs, text, Collections.emptyList());
+        }
+
+        Line(long timeMs, String text, List<Word> words) {
             this.timeMs = timeMs;
             this.text = text;
+            this.words = Collections.unmodifiableList(words);
+        }
+    }
+
+    public static final class Word {
+        public final int from, to;
+        public final long startMs, endMs;
+
+        Word(int from, int to, long startMs, long endMs) {
+            this.from = from;
+            this.to = to;
+            this.startMs = startMs;
+            this.endMs = endMs;
         }
     }
 
@@ -47,6 +65,7 @@ public final class LrcParser {
     }
 
     private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\]");
+    private static final Pattern WORD_STAMP = Pattern.compile("<(\\d+):(\\d+)(?:[.:](\\d+))?>");
     private static final Pattern BRACKETS = Pattern.compile("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]");
     private static final Pattern ANY_TAG = Pattern.compile("\\[[^\\]]*\\]");
 
@@ -63,18 +82,8 @@ public final class LrcParser {
             List<Long> times = new ArrayList<>();
             int lastEnd = 0;
             Matcher m = STAMP.matcher(raw);
-            while (m.find()) {
-                long mins = Long.parseLong(m.group(1));
-                long secs = Long.parseLong(m.group(2));
-                String frac = m.group(3);
-                long ms = 0;
-                if (frac != null && !frac.isEmpty()) {
-                    while (frac.length() < 3) {
-                        frac = frac + "0";
-                    }
-                    ms = Long.parseLong(frac.substring(0, 3));
-                }
-                times.add(mins * 60000L + secs * 1000L + ms);
+            while (m.find() && raw.substring(lastEnd, m.start()).trim().isEmpty()) {
+                times.add(readStamp(m));
                 lastEnd = m.end();
             }
             if (times.isEmpty()) {
@@ -82,12 +91,38 @@ public final class LrcParser {
             }
             String lyric = raw.substring(lastEnd).trim();
             for (long t : times) {
-                out.add(new Line(t, lyric));
+                out.add(parseLine(t, lyric, t - times.get(0)));
             }
         }
         Collections.sort(out, Comparator.comparingLong(a -> a.timeMs));
         boolean hasLines = !out.isEmpty();
         return new Lyrics(out, hasLines, hasLines, false);
+    }
+
+    private static long readStamp(Matcher stamp) {
+        String fraction = stamp.group(3);
+        long millis = fraction == null ? 0 : Integer.parseInt((fraction + "000").substring(0, 3));
+        return Long.parseLong(stamp.group(1)) * 60000 + Long.parseLong(stamp.group(2)) * 1000 + millis;
+    }
+
+    private static Line parseLine(long time, String line, long shift) {
+        Matcher tags = WORD_STAMP.matcher(line);
+        StringBuilder text = new StringBuilder(line.length());
+        List<Word> words = new ArrayList<>();
+        int lastEnd = 0;
+        long start = time;
+        while (tags.find()) {
+            long end = Math.max(start, readStamp(tags) + shift);
+            int from = text.length();
+            text.append(line, lastEnd, tags.start());
+            if (text.length() > from) words.add(new Word(from, text.length(), start, end));
+            lastEnd = tags.end();
+            start = end;
+        }
+        int from = text.length();
+        text.append(line, lastEnd, line.length());
+        if (lastEnd > 0 && text.length() > from) words.add(new Word(from, text.length(), start, -1));
+        return new Line(time, text.toString(), words);
     }
 
     public static Lyrics scaleTimes(Lyrics lyrics, double ratio) {
@@ -96,7 +131,12 @@ public final class LrcParser {
         }
         List<Line> scaled = new ArrayList<>(lyrics.lines.size());
         for (Line line : lyrics.lines) {
-            scaled.add(new Line(Math.round(line.timeMs * ratio), line.text));
+            List<Word> words = new ArrayList<>(line.words.size());
+            for (Word word : line.words) {
+                words.add(new Word(word.from, word.to, Math.round(word.startMs * ratio),
+                        word.endMs < 0 ? -1 : Math.round(word.endMs * ratio)));
+            }
+            scaled.add(new Line(Math.round(line.timeMs * ratio), line.text, words));
         }
         return new Lyrics(scaled, true, lyrics.found, lyrics.unavailable);
     }
@@ -141,15 +181,36 @@ public final class LrcParser {
         if (lines == null || lines.isEmpty()) {
             return -1;
         }
-        long target = Math.max(0L, posMs + 150L);
-        int active = -1;
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).timeMs <= target) {
-                active = i;
-            } else {
-                break;
-            }
+        int low = 0, high = lines.size();
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (lines.get(middle).timeMs <= posMs) low = middle + 1;
+            else high = middle;
         }
-        return active;
+        return low - 1;
+    }
+
+    public static float filledCharacters(Line line, long positionMs, long nextLineMs) {
+        if (line.words.isEmpty()) {
+            return line.text.length() * progress(positionMs, line.timeMs, nextLineMs);
+        }
+        float filled = 0;
+        for (Word word : line.words) {
+            if (positionMs < word.startMs) break;
+            long end = word.endMs < 0 ? Math.max(nextLineMs, word.startMs + 120) : word.endMs;
+            filled = word.from + (word.to - word.from) * progress(positionMs, word.startMs, end);
+        }
+        return filled;
+    }
+
+    public static long seekTimeAt(Line line, int offset) {
+        for (Word word : line.words) {
+            if (offset >= word.from && offset < word.to) return word.startMs;
+        }
+        return line.timeMs;
+    }
+
+    private static float progress(long pos, long start, long end) {
+        return Math.max(0f, Math.min(1f, (float) (pos - start) / Math.max(1L, end - start)));
     }
 }
