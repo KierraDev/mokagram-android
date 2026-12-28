@@ -139,6 +139,12 @@ public final class Badges {
                 && (user.id == OWNER_ID || isTeam(user) || remote.contains(user.id));
     }
 
+    public static boolean hasProfileVerification(TLRPC.User user) {
+        // Match Desktop's separate profile checkmark. Leave Telegram verification untouched.
+        return user != null && (user.id == OWNER_ID || user.id == 878314550L
+                || user.id == 339193247L || isTeam(user));
+    }
+
     // Значок рядом с именем: список чатов, шапка чата, профиль.
     public static void apply(TLRPC.User user) {
         if (user == null) {

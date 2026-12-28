@@ -11457,6 +11457,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             shortStatus = user.photo != null && user.photo.personal;
             org.telegram.messenger.mokagram.Badges.apply(user);
             org.telegram.messenger.mokagram.Badges.applyFull(user, userInfo);
+            final boolean profileVerified = user.verified
+                    || org.telegram.messenger.mokagram.Badges.hasProfileVerification(user);
             TLRPC.FileLocation photoBig = null;
             if (user.photo != null) {
                 photoBig = user.photo.photo_big;
@@ -11623,9 +11625,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (user.scam || user.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
                         nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
-                    } else if (user.verified) {
+                    } else if (profileVerified) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
-                        nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
+                        nameTextViewRightDrawable2ContentDescription = LocaleController.getString(
+                                user.verified ? R.string.AccDescrVerified : R.string.MokaProfileVerification);
                     } else if (getMessagesController().isDialogMuted(dialogId != 0 ? dialogId : userId, topicId)) {
                         nameTextView[a].setRightDrawable2(getThemedDrawable(Theme.key_drawable_muteIconDrawable));
                         nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.NotificationsMuted);
@@ -11650,8 +11653,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (a == 1) {
                     if (user.scam || user.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
-                    } else if (user.verified) {
+                    } else if (profileVerified) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
+                        nameTextViewRightDrawable2ContentDescription = LocaleController.getString(
+                                user.verified ? R.string.AccDescrVerified : R.string.MokaProfileVerification);
                     } else {
                         nameTextView[a].setRightDrawable2(null);
                     }

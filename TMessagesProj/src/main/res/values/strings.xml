@@ -11782,6 +11782,7 @@
     <string name="MokaQuoteWatermarkDesc">Shows subtle mokaGram attribution on rendered quote images.</string>
     <string name="MokaSecBadges">Badges</string>
     <string name="MokaBadgesShow">Show mokaGram supporter badges</string>
+    <string name="MokaProfileVerification">Verified by mokaGram</string>
     <string name="MokaBadgesShowDesc">Displays custom supporter checkmarks next to mokaGram users.</string>
     <string name="MokaSecPerf">Performance</string>
     <string name="MokaShowFps">FPS counter</string>

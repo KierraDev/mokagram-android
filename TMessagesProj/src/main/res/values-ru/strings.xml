@@ -414,6 +414,7 @@
     <string name="MokaQuoteWatermarkDesc">Добавляет подпись mokaGram на карточку цитаты.</string>
     <string name="MokaSecBadges">Значки профиля</string>
     <string name="MokaBadgesShow">Показывать бейджики mokaGram</string>
+    <string name="MokaProfileVerification">Подтверждён командой mokaGram</string>
     <string name="MokaBadgesShowDesc">Отображает значки пользователей и спонсоров mokaGram.</string>
     <string name="MokaSecPerf">Производительность</string>
     <string name="MokaShowFps">Счётчик FPS</string>
