@@ -1314,17 +1314,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean emojiIsCollectible;
 
         public void setBackgroundEmojiId(long emojiId, boolean isCollectible, boolean animated) {
+            if (backgroundEmojiId != emojiId) {
+                backgroundEmojiId = emojiId;
+                emojiLoaded = false;
+                emojiLoadedT.force(0);
+            }
             emoji.set(emojiId, animated);
             emoji.setColor(emojiColor);
             emojiIsCollectible = isCollectible;
             if (!animated) {
                 emojiFullT.force(isCollectible);
             }
-            hasEmoji = hasEmoji || emojiId != 0 && emojiId != -1;
+            hasEmoji = emojiId != 0 && emojiId != -1;
             invalidate();
         }
 
         private boolean emojiLoaded;
+        private long backgroundEmojiId;
+        private final Paint profileShade = new Paint();
+        private int profileShadeHeight;
 
         private boolean isEmojiLoaded() {
             if (emojiLoaded) {
@@ -1380,7 +1388,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
                 }
-                if ((mokaCover == null || !mokaCover.draw(canvas, getMeasuredWidth(), y1)) && hasEmoji) {
+                final boolean bannerPainted = mokaCover != null && mokaCover.draw(canvas, getMeasuredWidth(), y1);
+                if (!bannerPainted && hasEmoji) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
                     boolean shoudIgnore = openAnimationInProgress && playProfileAnimation == 2;
                     if (!shoudIgnore && loadedScale > 0 && avatarContainer != null) {
@@ -1391,6 +1400,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         StarGiftPatterns.drawProfileAnimatedPattern(canvas, emoji, getMeasuredWidth(), maxExpand, calculateHeaderExtraDiff(), avatarContainer, 1.0f);
                         canvas.restore();
                     }
+                }
+                if (!bannerPainted && (hasColorById || hasEmoji) && y1 > 0) {
+                    if (profileShadeHeight != y1) {
+                        profileShadeHeight = y1;
+                        profileShade.setShader(new android.graphics.LinearGradient(0, y1 * .55f, 0, y1,
+                                0x00000000, 0x6e000000, Shader.TileMode.CLAMP));
+                    }
+                    canvas.drawRect(0, 0, getMeasuredWidth(), y1, profileShade);
                 }
                 if (previousTransitionFragment != null) {
                     ActionBar actionBar = previousTransitionFragment.getActionBar();
@@ -11438,6 +11455,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             shortStatus = user.photo != null && user.photo.personal;
+            org.telegram.messenger.mokagram.Badges.apply(user);
+            org.telegram.messenger.mokagram.Badges.applyFull(user, userInfo);
             TLRPC.FileLocation photoBig = null;
             if (user.photo != null) {
                 photoBig = user.photo.photo_big;

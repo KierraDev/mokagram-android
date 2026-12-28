@@ -228,7 +228,8 @@ public class UserObject {
 
     public static long getProfileEmojiId(TLRPC.User user) {
         if (user != null && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible) {
-            return ((TLRPC.TL_emojiStatusCollectible) user.emoji_status).pattern_document_id;
+            long pattern = ((TLRPC.TL_emojiStatusCollectible) user.emoji_status).pattern_document_id;
+            if (pattern != 0) return pattern;
         }
         if (user != null && user.profile_color != null && (user.profile_color.flags & 2) != 0) return user.profile_color.background_emoji_id;
         return 0;
