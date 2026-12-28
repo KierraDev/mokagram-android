@@ -28,12 +28,15 @@ final class BannerSync {
 
     static final class Banner {
         final File file;
-        final float x,y,zoom;
+        final float x,y,zoom,contrast,brightness,saturation;
         Banner(File file, JSONObject crop) {
             this.file = file;
             x = clamp(crop,"x",.5f,0,1);
             y = clamp(crop,"y",.5f,0,1);
             zoom = clamp(crop,"zoom",1,1,3);
+            contrast = clamp(crop,"contrast",1,.5f,1.5f);
+            brightness = clamp(crop,"brightness",0,-.5f,.5f);
+            saturation = clamp(crop,"saturation",1,0,2);
         }
         static float clamp(JSONObject crop,String key,float def,float min,float max) {
             return crop == null ? def : (float)Math.min(max,Math.max(min,crop.optDouble(key,def)));
@@ -77,13 +80,13 @@ final class BannerSync {
             int w = Integer.parseInt(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
             int h = Integer.parseInt(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
             long ms = Long.parseLong(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-            if (w<=0 || h<=0 || (long)w*h>2073600 || ms<=0 || ms>5100 ||
+            if (w<=0 || h<=0 || (long)w*h>2073600 || ms<=0 || ms>12100 ||
                     !"video/mp4".equals(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE))) throw new IOException();
         } finally { probe.release(); }
     }
     static void load(long owner,long user,Consumer<Banner> done) {
         queue.execute(() -> {
-            if (!enabled(owner) || user <= 0) return;
+            if (owner <= 0 || user <= 0) return;
             File tmp = null;
             try {
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -110,7 +113,7 @@ final class BannerSync {
                     for (File f:files) if ((size+=f.length())>100L*1024*1024 && !f.equals(target)) f.delete();
                 }
                 Banner banner = new Banner(target,meta.optJSONObject("crop"));
-                AndroidUtilities.runOnUIThread(() -> { if (enabled(owner)) done.accept(banner); });
+                AndroidUtilities.runOnUIThread(() -> done.accept(banner));
             } catch (Exception ignored) {
                 // Leave the native profile background intact on timeout or unavailable media.
             } finally { if (tmp!=null) tmp.delete(); }

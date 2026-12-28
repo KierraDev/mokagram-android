@@ -76,7 +76,7 @@ public final class MokaAppearance {
                             long duration = Long.parseLong(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
                             int width = Integer.parseInt(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
                             int height = Integer.parseInt(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
-                            if (duration <= 0 || duration > 5000 || width <= 0 || height <= 0
+                            if (duration <= 0 || duration > 12000 || width <= 0 || height <= 0
                                     || (long) width * height > 2073600 || !"video/mp4".equals(probe.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)))
                                 throw new IllegalArgumentException();
                         } finally {
@@ -129,13 +129,24 @@ public final class MokaAppearance {
         loaded = name;
         int token = ++generation;
         receiver.setImageBitmap((Bitmap) null);
+        receiver.setColorFilter(null);
         remote = null;
         if (name.isEmpty()) {
-            if (BannerSync.enabled(owner)) BannerSync.load(owner,user,banner -> {
+            BannerSync.load(owner,user,banner -> {
                 if (generation != token) return;
                 remote = banner;
                 loaded = banner.file.getName();
                 display(banner.file,token);
+                if (banner.contrast != 1 || banner.brightness != 0 || banner.saturation != 1) {
+                    android.graphics.ColorMatrix color = new android.graphics.ColorMatrix();
+                    color.setSaturation(banner.saturation);
+                    float c = banner.contrast;
+                    float shift = 128 * (1 - c) + 255 * banner.brightness;
+                    color.postConcat(new android.graphics.ColorMatrix(new float[]{
+                            c,0,0,0,shift, 0,c,0,0,shift, 0,0,c,0,shift, 0,0,0,1,0
+                    }));
+                    receiver.setColorFilter(new android.graphics.ColorMatrixColorFilter(color));
+                }
             });
             return;
         }
@@ -180,8 +191,21 @@ public final class MokaAppearance {
             receiver.setImageCoords((width-w*scale)*remote.x,(height-h*scale)*remote.y,w*scale,h*scale);
         } else receiver.setImageCoords(0,0,width,height);
         boolean painted = receiver.draw(canvas);
-        if (painted) canvas.drawColor(0x72000000);
+        if (painted) {
+            if (shade == null || shadeHeight != height) {
+                shadeHeight = height;
+                shade = new android.graphics.LinearGradient(0, 0, 0, height,
+                        new int[]{0x12000000, 0x30000000, 0xb8000000},
+                        new float[]{0f, .52f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+                shadePaint.setShader(shade);
+            }
+            canvas.drawRect(0, 0, width, height, shadePaint);
+        }
         canvas.restoreToCount(save);
         return painted;
     }
+
+    private final android.graphics.Paint shadePaint = new android.graphics.Paint();
+    private android.graphics.LinearGradient shade;
+    private float shadeHeight;
 }
