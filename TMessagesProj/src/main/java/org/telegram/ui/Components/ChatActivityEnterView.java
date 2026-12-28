@@ -2697,7 +2697,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
                         Float fromX = animationParamsX.get(child);
-                        if (fromX != null) {
+                        if (fromX != null && !(exchange && child == emojiButton)) {
                             child.setTranslationX(fromX - child.getLeft());
                             child.animate().translationX(0).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
                         }
@@ -14747,7 +14747,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void beginDelayedTransition() {
-        animationParamsX.put(emojiButton, emojiButton.getX());
+        if (!mokaAttachmentSlot()) {
+            animationParamsX.put(emojiButton, emojiButton.getX());
+        }
         if (messageEditText != null) {
             animationParamsX.put(messageEditText, messageEditText.getX());
         }
