@@ -179,6 +179,27 @@ public final class SoundCloudClient {
         });
     }
 
+    public static void relatedTracks(Track seed, Callback<List<Track>> cb) {
+        EXEC.execute(() -> {
+            try {
+                String cid = ensureClientIdSync(false);
+                if (TextUtils.isEmpty(cid)) {
+                    post(cb, Collections.emptyList(), "No client_id");
+                    return;
+                }
+                String url = API_V2 + "/tracks/" + encode(seed.id) + "/related?limit=30&client_id=" + encode(cid);
+                String body = httpGet(url, getToken());
+                if (TextUtils.isEmpty(body)) {
+                    post(cb, Collections.emptyList(), "Request failed");
+                    return;
+                }
+                post(cb, parseTracksArray(new JSONObject(body).optJSONArray("collection")), null);
+            } catch (Exception e) {
+                post(cb, Collections.emptyList(), "Request failed");
+            }
+        });
+    }
+
     public static void loadMyLikes(Callback<List<Track>> cb) {
         final String token = getToken();
         if (TextUtils.isEmpty(token)) {

@@ -66,15 +66,22 @@ import java.util.Locale;
  */
 public class MokagramPlayerActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     public static void open(BaseFragment host) {
+        open(host, "");
+    }
+
+    static void open(BaseFragment host, String destination) {
         if (host == null || host.getParentLayout() == null) {
             host = org.telegram.ui.LaunchActivity.getSafeLastFragment();
         }
         if (host == null || host.getParentLayout() == null || host instanceof MokagramPlayerActivity
                 || host.getParentLayout().getLastFragment() instanceof MokagramPlayerActivity) return;
         MokagramPlayerActivity player = new MokagramPlayerActivity();
+        player.destination = destination;
         player.setCurrentAccount(host.getCurrentAccount());
         host.presentFragment(player);
     }
+
+    private String destination = "";
 
     private MessageObject currentSong() {
         MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
@@ -139,6 +146,8 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
     private final List<KaraokeLineView> lyricViews = new ArrayList<>();
 
     private List<SoundCloudClient.Track> cloudQueue = java.util.Collections.emptyList();
+    private TextView radioButton;
+    private int radioRequest;
     private VideoPlayer scPlayer;
     private SoundCloudClient.Track scCurrentTrack;
     private boolean scPrepared = false;
@@ -398,6 +407,16 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
 
         selectTab(TAB_PLAYER);
         refreshTrackMetadata();
+        if ("lyrics".equals(destination)) selectTab(TAB_LYRICS);
+        else if ("queue".equals(destination)) selectTab(TAB_QUEUE);
+        else if ("audio".equals(destination)) {
+            mainCol.post(() -> {
+                if (getParentActivity() != null) {
+                    AudioFilterController.showEqualizerDialog(getParentActivity(), resourceProvider, () -> updateFilterLabel(context));
+                }
+            });
+        }
+        destination = "";
         updateProgressUi();
         fragmentView = rootLayout;
         return fragmentView;
@@ -477,6 +496,10 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         playerTabView.addView(savedMusic, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 12, 16, 0));
         playerTabView.addView(findMusic, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
         playerTabView.addView(dspRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        radioButton = makeDarkChip(context, MokaUi.str(context, "MokaTrackRadio"), v -> startTrackRadio());
+        leadingIcon(radioButton, R.drawable.moka_soundcloud, 0xfff5f5f7);
+        playerTabView.addView(radioButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40,
+                Gravity.CENTER_HORIZONTAL, 0, 6, 0, 0));
     }
 
     private boolean dualPane() {
@@ -873,6 +896,7 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
         }
 
         hasTrack = scCurrentTrack != null || currentSong() != null;
+        if (radioButton != null) radioButton.setVisibility(hasTrack ? View.VISIBLE : View.GONE);
         transport.setVisibility(hasTrack ? View.VISIBLE : View.GONE);
         audioOptions.setVisibility(hasTrack ? View.VISIBLE : View.GONE);
         findMusic.setVisibility(hasTrack ? View.GONE : View.VISIBLE);
@@ -1388,6 +1412,53 @@ public class MokagramPlayerActivity extends BaseFragment implements Notification
                 playSoundCloudTrack(track);
                 selectTab(TAB_PLAYER);
             }));
+        }
+    }
+
+    private void startTrackRadio() {
+        final SoundCloudClient.Track cloud = scCurrentTrack;
+        final MessageObject local = currentSong();
+        if (cloud == null && local == null) return;
+        final int request = ++radioRequest;
+        radioButton.setEnabled(false);
+        final SoundCloudClient.Callback<List<SoundCloudClient.Track>> onRelated = (tracks, error) -> {
+            if (request != radioRequest || getParentActivity() == null) return;
+            radioButton.setEnabled(true);
+            if (scCurrentTrack != cloud || cloud == null && currentSong() != local) return;
+            if (tracks.isEmpty()) {
+                android.widget.Toast.makeText(getParentActivity(), MokaUi.str(getParentActivity(), "MokaTrackRadioEmpty"),
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ArrayList<SoundCloudClient.Track> queue = new ArrayList<>();
+            java.util.HashSet<String> ids = new java.util.HashSet<>();
+            if (cloud != null) {
+                queue.add(cloud);
+                ids.add(cloud.id);
+            }
+            for (SoundCloudClient.Track track : tracks) {
+                if (ids.add(track.id)) queue.add(track);
+            }
+            if (queue.size() <= (cloud == null ? 0 : 1)) return;
+            cloudQueue = queue;
+            library = null;
+            if (cloud == null) playSoundCloudTrack(queue.get(0));
+            selectTab(TAB_QUEUE);
+        };
+        if (cloud != null) {
+            SoundCloudClient.relatedTracks(cloud, onRelated);
+        } else {
+            String title = local.getMusicTitle();
+            SoundCloudClient.searchTracks(title + " " + local.getMusicAuthor(), (tracks, error) -> {
+                if (request != radioRequest || getParentActivity() == null) return;
+                for (SoundCloudClient.Track track : tracks) {
+                    if (track.title.equalsIgnoreCase(title)) {
+                        SoundCloudClient.relatedTracks(track, onRelated);
+                        return;
+                    }
+                }
+                onRelated.onResult(java.util.Collections.emptyList(), error);
+            });
         }
     }
 

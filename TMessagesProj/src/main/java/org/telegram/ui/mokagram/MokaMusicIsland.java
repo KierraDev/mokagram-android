@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.media.AudioManager;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -26,6 +27,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.ui.Components.PlayPauseDrawable;
 
@@ -59,8 +61,8 @@ final class MokaMusicIsland {
         Context c = anchor.getContext();
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(16), dp(16), dp(12));
-        GradientDrawable bg = MokaUi.roundRect(0xff080809, 32);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(8));
+        GradientDrawable bg = MokaUi.roundRect(0xff080809, 30);
         bg.setStroke(dp(1), 0x20ffffff);
         panel.setBackground(bg);
         window = new PopupWindow(panel, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -74,14 +76,14 @@ final class MokaMusicIsland {
         LinearLayout header = row(c);
         cover = new ImageView(c);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cover.setBackground(MokaUi.roundRect(0xff303033, 14));
+        cover.setBackground(MokaUi.roundRect(0xff303033, 12));
         cover.setClipToOutline(true);
-        header.addView(cover, size(60, 60));
+        header.addView(cover, size(44, 44));
         LinearLayout labels = new LinearLayout(c);
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPadding(dp(10), 0, dp(4), 0);
-        title = label(c, 17, true);
-        artist = label(c, 14, false);
+        title = label(c, 16, true);
+        artist = label(c, 13, false);
         labels.addView(title);
         labels.addView(artist);
         header.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
@@ -151,7 +153,7 @@ final class MokaMusicIsland {
         play.setImageDrawable(glyph);
         play.setColorFilter(0xfff5f5f7);
         play.setScaleType(ImageView.ScaleType.CENTER);
-        play.setBackground(buttonSurface(0x1affffff, 28));
+        play.setBackground(buttonSurface(0x00000000, 24));
         play.setOnClickListener(v -> {
             if (track == null || track != media.getPlayingMessageObject() || media.isDownloadingCurrentMessage()) return;
             if (media.isMessagePaused()) media.playMessage(track);
@@ -164,11 +166,68 @@ final class MokaMusicIsland {
         MokaUi.tactile(next);
         MokaUi.tactile(play);
         MokaUi.tactile(dismiss);
-        controls.addView(prev, size(48, 48));
-        LinearLayout.LayoutParams center = size(56, 56);
-        center.leftMargin = center.rightMargin = dp(26);
-        controls.addView(play, center);
-        controls.addView(next, size(48, 48));
+        ImageView shuffle = action(c, R.drawable.player_new_shuffle, R.string.ShuffleList);
+        shuffle.setAlpha(SharedConfig.shuffleMusic ? 1f : .55f);
+        shuffle.setOnClickListener(v -> {
+            media.setPlaybackOrderType(SharedConfig.shuffleMusic ? 0 : 2);
+            shuffle.setAlpha(SharedConfig.shuffleMusic ? 1f : .55f);
+        });
+        ImageView repeat = action(c, repeatIcon(), R.string.RepeatList);
+        repeat.setAlpha(SharedConfig.repeatMode == 0 ? .55f : 1f);
+        repeat.setOnClickListener(v -> {
+            SharedConfig.setRepeatMode((SharedConfig.repeatMode + 1) % 3);
+            repeat.setImageResource(repeatIcon());
+            repeat.setAlpha(SharedConfig.repeatMode == 0 ? .55f : 1f);
+        });
+        for (ImageView control : new ImageView[]{shuffle, prev, play, next, repeat}) {
+            controls.addView(control, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        }
+
+        LinearLayout options = row(c);
+        AudioManager audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (audio != null) {
+            SeekBar volume = new SeekBar(c);
+            volume.setMax(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            volume.setProgress(audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+            volume.setContentDescription(MokaUi.str(c, "MokaMusicVolume"));
+            volume.setProgressTintList(ColorStateList.valueOf(0xffe6a079));
+            volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
+                    if (user) audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0);
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            options.addView(volume, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        }
+        addHubAction(options, R.drawable.msg_photo_settings, MokaUi.str(c, "MokaMusicEqShort"), "audio");
+        addHubAction(options, R.drawable.outline_caption_24, MokaUi.str(c, "MokaMusicTabLyrics"), "lyrics");
+        addHubAction(options, R.drawable.msg_list, MokaUi.str(c, "MokaMusicTabQueue"), "queue");
+    }
+
+    private static int repeatIcon() {
+        return SharedConfig.repeatMode == 2 ? R.drawable.player_new_repeatone : R.drawable.player_new_repeatall;
+    }
+
+    private ImageView action(Context c, int icon, int label) {
+        ImageView view = new ImageView(c);
+        view.setImageResource(icon);
+        view.setColorFilter(0xfff5f5f7);
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        if (label != 0) view.setContentDescription(LocaleController.getString(label));
+        view.setBackground(buttonSurface(0x00000000, 20));
+        MokaUi.tactile(view);
+        return view;
+    }
+
+    private void addHubAction(LinearLayout row, int icon, String label, String destination) {
+        ImageView view = action(row.getContext(), icon, 0);
+        view.setContentDescription(label);
+        view.setOnClickListener(v -> {
+            close();
+            MokagramPlayerActivity.open(org.telegram.ui.LaunchActivity.getSafeLastFragment(), destination);
+        });
+        row.addView(view, size(42, 40));
     }
 
     private static RippleDrawable buttonSurface(int color, int radius) {

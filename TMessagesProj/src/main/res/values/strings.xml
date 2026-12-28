@@ -12293,6 +12293,9 @@
     <string name="MokaMusicLyricsEmpty">No lyrics found for this track.</string>
     <string name="MokaSavedMusicEmpty">No saved tracks on your profile yet.</string>
     <string name="MokaMusicQueueEmpty">Playback queue is empty.</string>
+    <string name="MokaTrackRadio">Track radio</string>
+    <string name="MokaTrackRadioEmpty">SoundCloud found no related tracks.</string>
+    <string name="MokaMusicVolume">Media volume</string>
     <string name="MokaSoundCloudSearchHint">Search SoundCloud tracks...</string>
     <string name="MokaMusicIsland">Music island</string>
     <string name="MokaMusicIslandDesc">Tap the spectrum in the mini player to skip tracks or seek without leaving the chat.</string>

@@ -925,6 +925,9 @@
     <string name="MokaMusicLyricsEmpty">Текст для этого трека не найден.</string>
     <string name="MokaSavedMusicEmpty">В профиле пока нет сохранённых треков.</string>
     <string name="MokaMusicQueueEmpty">Очередь воспроизведения пуста.</string>
+    <string name="MokaTrackRadio">Радио по треку</string>
+    <string name="MokaTrackRadioEmpty">SoundCloud не нашёл похожие треки.</string>
+    <string name="MokaMusicVolume">Громкость музыки</string>
     <string name="MokaSoundCloudSearchHint">Поиск треков SoundCloud...</string>
     <string name="MokaMusicIsland">Музыкальный островок</string>
     <string name="MokaMusicIslandDesc">Нажми на спектр в мини-плеере, чтобы переключить трек или перемотать песню прямо в чате.</string>
