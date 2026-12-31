@@ -5399,6 +5399,33 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         avatarContainer2 = new FrameLayout(context) {
 
+            // Mokagram: the avatar clips its own canvas. Draw the garland in
+            // the header, after the avatar but below stories, labels and controls.
+            @Override
+            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                boolean result = super.drawChild(canvas, child, drawingTime);
+                if (child != avatarGooey || userId <= 0 || avatarImage == null
+                        || !avatarImage.drawAvatar || currentExpandAnimatorValue != 0f
+                        || avatarContainer.getVisibility() != VISIBLE || avatarImage.getVisibility() != VISIBLE) {
+                    return result;
+                }
+                float opacity = child.getAlpha() * avatarContainer.getAlpha() * avatarImage.getAlpha();
+                if (opacity <= 0f) return result;
+                int save = canvas.save();
+                canvas.translate(child.getLeft(), child.getTop());
+                canvas.concat(child.getMatrix());
+                canvas.translate(avatarContainer.getLeft(), avatarContainer.getTop());
+                canvas.concat(avatarContainer.getMatrix());
+                canvas.translate(avatarImage.getLeft(), avatarImage.getTop());
+                canvas.concat(avatarImage.getMatrix());
+                canvas.scale(avatarImage.bounceScale, avatarImage.bounceScale,
+                        avatarImage.getWidth() * .5f, avatarImage.getHeight() * .5f);
+                org.telegram.ui.mokagram.NoelFrame.draw(canvas, avatarImage.getImageReceiver(),
+                        getMessagesController().getUser(userId), this, opacity);
+                canvas.restoreToCount(save);
+                return result;
+            }
+
             CanvasButton canvasButton;
 
             @Override
@@ -5497,14 +5524,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(avatarGooey, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 //        avatarContainer2.addView(avatarContainer, LayoutHelper.createFrame(100, 100, Gravity.TOP | Gravity.LEFT, 64, 0, 0, 0));
         avatarImage = new AvatarImageView(context) {
-            @Override
-            protected void onDraw(Canvas canvas) {
-                super.onDraw(canvas);
-                if (userId > 0 && currentExpandAnimatorValue == 0 && drawAvatar) {
-                    org.telegram.ui.mokagram.NoelFrame.draw(canvas, getImageReceiver(), getMessagesController().getUser(userId));
-                }
-            }
-
             @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);

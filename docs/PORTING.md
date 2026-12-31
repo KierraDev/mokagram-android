@@ -4,6 +4,7 @@
 
 | Модуль Desktop | Состояние Android |
 | --- | --- |
+| Рамка Noel | Рисуется в слое шапки за границами аватарки. Служебные аватары «Избранного» и «Моих заметок», а также аватары сообщений исключены. |
 | Дизайн-система (`design.md`) | Реализовано на этапе 1: палитра `#1c1c1c / #282828 / #323232 / #0a84ff / #151515` в тёмных темах и плоская светлая палитра, тогглы `40x24dp`, общие компоненты `MokaUi`, `PackIcons` (`mymoka`, `iOSTelegram`). |
 | Ядро настроек и `.mokaset` | Реализовано на этапе 1: `MokagramSettingsRegistry`, `MokagramJson`, `MokagramPresetCodec` с экспортом/импортом `.mokaset` через SAF, предпросмотром изменений, бэкапом и юнит-тестами (`MokagramPresetTest`). |
 | Хаб настроек и «Важное» | Реализовано на этапе 1: `MokagramSettingsActivity` с категориями и глобальным поиском, `MokagramCategoryActivity` (поиск, чипы, сброс секций и строк, «было -> станет», диалог перезапуска), `MokagramImportantActivity` (`Ozon`, `CryptoBot`, `xRocket`, `Stars` -> `@mokagent`), атрибуция в `SettingsActivity`. |

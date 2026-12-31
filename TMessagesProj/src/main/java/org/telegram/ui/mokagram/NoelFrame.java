@@ -13,6 +13,8 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.mokagram.MokagramSettings;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Cells.DialogCell;
+import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
 
 import java.io.*;
@@ -129,9 +131,18 @@ public final class NoelFrame {
     }
 
     public static void draw(Canvas canvas, ImageReceiver receiver, TLRPC.User user) {
-        View view = receiver.getParentView();
+        draw(canvas, receiver, user, receiver.getParentView(), 1f);
+    }
+
+    public static void draw(Canvas canvas, ImageReceiver receiver, TLRPC.User user, View view, float opacity) {
         if (user == null || user.bot || view == null || view instanceof ChatMessageCell
                 || !MokagramSettings.getBool("look.noel") || receiver.getImageWidth() <= 0) return;
+        // Saved Messages may reuse the self user and a recycled receiver.
+        if (user.self && view instanceof DialogCell && ((DialogCell) view).getDialogId() == user.id) return;
+        if (receiver.getStaticThumb() instanceof AvatarDrawable) {
+            int type = ((AvatarDrawable) receiver.getStaticThumb()).getAvatarType();
+            if (type == AvatarDrawable.AVATAR_TYPE_SAVED || type == AvatarDrawable.AVATAR_TYPE_MY_NOTES) return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now >= refreshAt && !updating) refresh(null);
         if (!user.self && !owners.contains(user.id)) {
@@ -165,7 +176,7 @@ public final class NoelFrame {
         int half = Math.round(receiver.getImageWidth() * .614f);
         animation.setMasterParent(view);
         animation.setBounds(cx-half, cy-half, cx+half, cy+half);
-        animation.setAlpha(Math.round(receiver.getAlpha()*255));
+        animation.setAlpha(Math.round(receiver.getAlpha() * opacity * 255));
         if (!animation.isRunning()) animation.start();
         animation.draw(canvas);
         if (view.isShown()) view.postInvalidateOnAnimation();
