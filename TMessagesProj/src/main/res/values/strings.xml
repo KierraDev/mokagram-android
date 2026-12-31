@@ -12382,4 +12382,9 @@
     <string name="MokaTranscript">Transcribe on device</string>
     <string name="MokaListening">Recognizing the voice message…</string>
     <string name="MokaSpeechFailed">Download the voice message and check that offline speech recognition is available.</string>
+    <string name="MokaNoel">New Year frame</string>
+    <string name="MokaNoelDesc">Show the frame on your avatar and on profiles that made it public.</string>
+    <string name="MokaNoelPublic">Public New Year frame</string>
+    <string name="MokaNoelEnable">Publish your Telegram ID in the public frame list? Other mokaGram users will see your frame.</string>
+    <string name="MokaNoelDisable">Remove your ID from the public frame list?</string>
 </resources>

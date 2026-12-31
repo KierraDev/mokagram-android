@@ -237,6 +237,13 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     private boolean forceLoding;
     private long currentTime;
     private int fileLoadingPriority = FileLoader.PRIORITY_NORMAL;
+    private TLRPC.User mokaFrameUser;
+    private boolean mokaMessageAvatar;
+
+    public void markMessageAvatar() {
+        mokaMessageAvatar = true;
+    }
+
     private int mokaAvatarPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE; // Mokagram: peer type for custom avatar shapes
 
     private int currentLayerNum;
@@ -513,6 +520,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             }
         }
         mokaAvatarPeerType = newMokaPeerType;
+        mokaFrameUser = object instanceof TLRPC.User ? (TLRPC.User) object : null;
 
     }
 
@@ -573,6 +581,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImage(ImageLocation mediaLocation, String mediaFilter, ImageLocation imageLocation, String imageFilter, ImageLocation thumbLocation, String thumbFilter, Drawable thumb, long size, String ext, Object parentObject, int cacheType) {
+        if (parentObject != mokaFrameUser) mokaFrameUser = null;
         if (allowLoadingOnAttachedOnly && !attachedToWindow) {
             if (setImageBackup == null) {
                 setImageBackup = new SetImageBackup();
@@ -1097,6 +1106,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void clearImage() {
+        mokaFrameUser = null;
         mokaAvatarPeerType = org.telegram.messenger.mokagram.AvatarShapes.PEER_NONE;
         for (int a = 0; a < 4; a++) {
             recycleBitmap(null, a);
@@ -2135,6 +2145,10 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         }
         if (gradientBitmap != null && currentImageKey != null) {
             canvas.restore();
+        }
+        if (result && isVisible && backgroundThreadDrawHolder == null && !mokaMessageAvatar && mokaFrameUser != null
+                && !(parentView instanceof org.telegram.ui.ProfileActivity.AvatarImageView)) {
+            org.telegram.ui.mokagram.NoelFrame.draw(canvas, this, mokaFrameUser);
         }
         if (result && isVisible && decorators != null) {
             for (int i = 0; i < decorators.size(); i++) {

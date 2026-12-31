@@ -339,6 +339,9 @@ public final class MokagramSettingsRegistry {
             .alt("✏️", 0xffff375f)
             .colorVal("")
             .dependsOn("bubbles.enabled")));
+        list.add(new Entry(new Builder("look.noel", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaNoel")
+            .desc("MokaNoelDesc")
+            .boolVal(true)));
         list.add(new Entry(new Builder("look.avatar_shape_users", CAT_LOOK, "look_avatars", "MokaSecLookAvatars", "MokaLookAvatarShape")
             .desc("MokaLookAvatarShapeDesc")
             .alt("👤", 0xffff375f)

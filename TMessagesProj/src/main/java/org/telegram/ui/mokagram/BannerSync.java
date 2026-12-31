@@ -43,7 +43,7 @@ final class BannerSync {
         }
     }
 
-    private static HttpsURLConnection connect(String path) throws IOException {
+    static HttpsURLConnection connect(String path) throws IOException {
         HttpsURLConnection c = (HttpsURLConnection)new URL(BASE+path).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(6000);
@@ -59,7 +59,7 @@ final class BannerSync {
             output.write(buffer,0,n);
         }
     }
-    private static void read(String path,OutputStream out,int max) throws IOException {
+    static void read(String path,OutputStream out,int max) throws IOException {
         HttpsURLConnection c = connect(path);
         try {
             if (c.getResponseCode()!=200 || c.getContentLength()>max) throw new IOException();
@@ -120,7 +120,7 @@ final class BannerSync {
         });
     }
 
-    private static String device(long owner) throws IOException {
+    static synchronized String device(long owner) throws IOException {
         File file = new File(app().getNoBackupFilesDir(),"moka-banner-"+owner+".device");
         byte[] key = new byte[32];
         if (file.isFile()) {

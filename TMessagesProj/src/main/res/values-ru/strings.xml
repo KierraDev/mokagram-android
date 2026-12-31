@@ -1014,4 +1014,9 @@
     <string name="MokaTranscript">Расшифровать на устройстве</string>
     <string name="MokaListening">Распознаём голосовое сообщение…</string>
     <string name="MokaSpeechFailed">Скачайте голосовое и проверьте доступность офлайн-распознавания речи.</string>
+    <string name="MokaNoel">Новогодняя рамка</string>
+    <string name="MokaNoelDesc">Показывать у себя и у тех, кто опубликовал рамку.</string>
+    <string name="MokaNoelPublic">Публичная новогодняя рамка</string>
+    <string name="MokaNoelEnable">Добавить ваш Telegram ID в открытый список рамок? Другие пользователи mokaGram увидят рамку на вашей аватарке.</string>
+    <string name="MokaNoelDisable">Убрать ваш ID из открытого списка рамок?</string>
 </resources>

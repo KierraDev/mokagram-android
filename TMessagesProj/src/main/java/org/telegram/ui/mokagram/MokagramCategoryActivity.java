@@ -78,6 +78,7 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
     @Override
     public boolean onFragmentCreate() {
         MokagramSettings.addListener(this);
+        if (MokagramSettingsRegistry.CAT_LOOK.equals(categoryId)) NoelFrame.refresh(this::requestRefresh);
         return super.onFragmentCreate();
     }
 
@@ -191,6 +192,10 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             });
             items.add(UItem.asCustom(header));
 
+            if ("look_avatars".equals(sec.getKey()) && TextUtils.isEmpty(q)) {
+                items.add(UItem.asCheck(-9118, MokaUi.str(ctx, "MokaNoelPublic"))
+                        .setChecked(NoelFrame.published(getUserConfig().getClientUserId())));
+            }
             String note = "";
             for (MokagramSettingsRegistry.Entry entry : group) {
                 if (!TextUtils.isEmpty(entry.sectionNoteRes)) {
@@ -672,6 +677,20 @@ public final class MokagramCategoryActivity extends UniversalFragment implements
             return;
         }
         Context c = getContext();
+        if (item.id == -9118) {
+            long owner = getUserConfig().getClientUserId();
+            boolean enable = !NoelFrame.published(owner);
+            showDialog(new AlertDialog.Builder(c).setTitle(MokaUi.str(c, "MokaNoelPublic"))
+                    .setMessage(MokaUi.str(c, enable ? "MokaNoelEnable" : "MokaNoelDisable"))
+                    .setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
+                        if (getUserConfig().getClientUserId() != owner) return;
+                        NoelFrame.publish(owner, enable, ok -> {
+                            if (!ok) android.widget.Toast.makeText(c, MokaUi.str(c, "MokaUploadFailed"), 1).show();
+                            if (listView != null) requestRefresh();
+                        });
+                    }).setNegativeButton(LocaleController.getString(R.string.Cancel), null).create());
+            return;
+        }
         if (item.id == -9106 || item.id == -9107) {
             long owner = getUserConfig().getClientUserId();
             boolean publish = item.id == -9107;

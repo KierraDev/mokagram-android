@@ -1223,6 +1223,32 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    // Mokagram: the profile header and the nearest section share the same seam.
+    private float mokaJoin, mokaFlow;
+    private long mokaScrollTime;
+    private final Runnable mokaSettle = new Runnable() {
+        @Override public void run() {
+            if (listView == null || !listView.isAttachedToWindow()) return;
+            mokaFlow *= .9f;
+            if (mokaFlow < .01f) mokaFlow = 0;
+            listView.invalidate();
+            if (mokaFlow > 0) listView.postOnAnimation(this);
+        }
+    };
+    private final android.graphics.Path mokaHeaderPath = new android.graphics.Path();
+    private final RectF mokaSection = new RectF();
+
+    private float mokaEase(float value) {
+        float x = Math.max(0f, Math.min(1f, value));
+        return x*x*(3f-2f*x);
+    }
+
+    private float mokaHeaderY() {
+        return ActionBar.getCurrentActionBarHeight()
+                + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
+                + extraHeight + searchTransitionOffset;
+    }
+
     private class TopView extends FrameLayout {
 
         private int currentColor;
@@ -1377,7 +1403,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             int y1 = (int) (v * (1.0f - mediaHeaderAnimationProgress));
 
-            if (y1 != 0) {
+            if (y1 > 0) {
+                int mokaSave = canvas.save();
+                if (mediaHeaderAnimationProgress == 0 && !isPulledDown) {
+                    float inset = dp(6)*mokaJoin;
+                    float radius = Math.min(y1/2f, dp(26)*(1f-mokaJoin));
+                    mokaHeaderPath.rewind();
+                    mokaHeaderPath.addRoundRect(inset, -dp(28), getMeasuredWidth()-inset, y1,
+                            radius, radius, android.graphics.Path.Direction.CW);
+                    canvas.clipPath(mokaHeaderPath);
+                }
                 paint.setColor(currentColor);
                 updateBackgroundPaint();
                 final float progressToGradient = (playProfileAnimation == 0 ? 1f : avatarAnimationProgress) * hasColorAnimated.set(hasColorById);
@@ -1420,6 +1455,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         canvas.restoreToCount(restoreCount);
                     }
                 }
+                canvas.restoreToCount(mokaSave);
             }
             if (y1 != v && !openAnimationInProgress) {
                 int color = getThemedColor(Theme.key_windowBackgroundWhite);
@@ -4170,6 +4206,38 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         contentView.needBlur = true;
 
         listView = new ClippedListView(context, resourcesProvider) {
+            private float contact;
+
+            @Override
+            public void drawSectionsBackgrounds(Canvas canvas) {
+                contact = 0;
+                super.drawSectionsBackgrounds(canvas);
+                if (Math.abs(mokaJoin-contact) > .001f) {
+                    mokaJoin = contact;
+                    if (topView != null) topView.invalidate();
+                }
+            }
+
+            @Override
+            public void drawBackgroundRect(Canvas canvas, RectF bounds, float upper, float lower, float alpha) {
+                if (mediaHeaderAnimationProgress != 0 || isPulledDown || topView == null) {
+                    super.drawBackgroundRect(canvas, bounds, upper, lower, alpha);
+                    return;
+                }
+                float edge = mokaHeaderY() - getY();
+                float gap = bounds.top - edge;
+                float tail = bounds.bottom - edge;
+                float lead = dp(12) + dp(36)*mokaFlow;
+                float approach = mokaEase((lead-gap)/(lead+dp(12)));
+                float release = mokaEase((tail+dp(4))/(dp(32)-dp(20)*mokaFlow));
+                float amount = approach*release;
+                contact = Math.max(contact, amount);
+                mokaSection.set(bounds);
+                mokaSection.inset(-dp(6)*amount, 0);
+                if (gap > 0) mokaSection.top -= Math.min(gap, dp(10)*amount);
+                super.drawBackgroundRect(canvas, mokaSection, upper*(1f-amount), lower, alpha);
+            }
+
 
             private VelocityTracker velocityTracker;
 
@@ -5430,6 +5498,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //        avatarContainer2.addView(avatarContainer, LayoutHelper.createFrame(100, 100, Gravity.TOP | Gravity.LEFT, 64, 0, 0, 0));
         avatarImage = new AvatarImageView(context) {
             @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (userId > 0 && currentExpandAnimatorValue == 0 && drawAvatar) {
+                    org.telegram.ui.mokagram.NoelFrame.draw(canvas, getImageReceiver(), getMessagesController().getUser(userId));
+                }
+            }
+
+            @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
                 if (getImageReceiver().hasNotThumb()) {
@@ -5873,6 +5949,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                long now = android.os.SystemClock.uptimeMillis();
+                long dt = Math.max(1, Math.min(50, now-mokaScrollTime));
+                mokaScrollTime = now;
+                recyclerView.removeCallbacks(mokaSettle);
+                recyclerView.postDelayed(mokaSettle, 70);
+                float velocity = Math.abs(dy)*1000f/(dt*AndroidUtilities.density);
+                float desired = mokaEase((velocity-25)/190);
+                mokaFlow += (desired-mokaFlow)*(1f-(float)Math.exp(-dt/(desired>mokaFlow?55f:240f)));
                 if (fwdRestrictedHint != null) {
                     fwdRestrictedHint.hide();
                 }
